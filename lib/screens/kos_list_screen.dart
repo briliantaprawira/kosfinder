@@ -5,6 +5,7 @@ import '../models/kos.dart';
 import '../models/kos_filter.dart';
 import '../providers/kos_provider.dart';
 import 'filter_sheet.dart';
+import 'kos_detail_screen.dart';
 
 class KosListScreen extends StatefulWidget {
   const KosListScreen({super.key});
@@ -138,6 +139,8 @@ class _KosCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => KosDetailScreen(kosId: kos.id))),
         title: Text(kos.nama),
         subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
         isThreeLine: true,
