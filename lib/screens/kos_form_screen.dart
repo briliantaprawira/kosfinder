@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../models/kos.dart';
 import '../models/kos_filter.dart';
+import '../providers/auth_provider.dart';
 import '../providers/owner_kos_provider.dart';
 import '../validators/kos_form_validator.dart';
+import 'login_screen.dart';
 
 class KosFormScreen extends StatefulWidget {
   const KosFormScreen({super.key});
@@ -23,6 +25,18 @@ class _KosFormScreenState extends State<KosFormScreen> {
   final _deskripsiController = TextEditingController();
   final Set<String> _fasilitas = {};
   String? _errorMessage;
+  bool _redirecting = false;
+
+  void _redirectToLogin() {
+    if (_redirecting || !mounted) return;
+    _redirecting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -36,6 +50,10 @@ class _KosFormScreenState extends State<KosFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      _redirectToLogin();
+      return;
+    }
     final ownerKos = context.read<OwnerKosProvider>();
     if (ownerKos.submitting) return;
     if (!_formKey.currentState!.validate()) return;
@@ -72,6 +90,11 @@ class _KosFormScreenState extends State<KosFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = context.watch<AuthProvider>().isLoggedIn;
+    if (!isLoggedIn) {
+      _redirectToLogin();
+      return const Scaffold();
+    }
     final submitting = context.watch<OwnerKosProvider>().submitting;
     return Scaffold(
       appBar: AppBar(title: const Text('Tambah Kos')),

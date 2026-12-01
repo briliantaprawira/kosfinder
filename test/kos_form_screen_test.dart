@@ -9,12 +9,17 @@ import 'package:kosfinder/providers/owner_kos_provider.dart';
 import 'package:kosfinder/repositories/auth_repository.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
 import 'package:kosfinder/screens/kos_form_screen.dart';
+import 'package:kosfinder/screens/login_screen.dart';
 import 'package:kosfinder/screens/owner_home_screen.dart';
 import 'package:provider/provider.dart';
 
 class _FakeGateway implements AuthGateway {
+  final String? _email;
+
+  _FakeGateway([this._email = 'owner@kos.id']);
+
   @override
-  String? get currentEmail => 'owner@kos.id';
+  String? get currentEmail => _email;
 
   @override
   Future<void> signIn(String email, String password) async {}
@@ -26,8 +31,18 @@ class _FakeGateway implements AuthGateway {
   Future<void> signOut() async {}
 }
 
-Widget _wrapForm(OwnerKosProvider ownerKos) => ChangeNotifierProvider.value(
-      value: ownerKos,
+Widget _wrapForm(OwnerKosProvider ownerKos, {bool loggedIn = true}) =>
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            AuthRepository(
+              gateway: _FakeGateway(loggedIn ? 'owner@kos.id' : null),
+            ),
+          ),
+        ),
+        ChangeNotifierProvider.value(value: ownerKos),
+      ],
       child: const MaterialApp(home: KosFormScreen()),
     );
 
@@ -206,6 +221,16 @@ void main() {
       'created_at': '2026-01-01T00:00:00Z',
     });
     await t.pumpAndSettle();
+  });
+
+  testWidgets('tanpa sesi dialihkan ke LoginScreen', (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository());
+
+    await t.pumpWidget(_wrapForm(ownerKos, loggedIn: false));
+    await t.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(KosFormScreen), findsNothing);
   });
 }
 
