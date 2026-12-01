@@ -9,7 +9,9 @@ import '../validators/kos_form_validator.dart';
 import 'login_screen.dart';
 
 class KosFormScreen extends StatefulWidget {
-  const KosFormScreen({super.key});
+  final Kos? initialKos;
+
+  const KosFormScreen({super.key, this.initialKos});
 
   @override
   State<KosFormScreen> createState() => _KosFormScreenState();
@@ -26,6 +28,23 @@ class _KosFormScreenState extends State<KosFormScreen> {
   final Set<String> _fasilitas = {};
   String? _errorMessage;
   bool _redirecting = false;
+
+  bool get _isEdit => widget.initialKos != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final kos = widget.initialKos;
+    if (kos != null) {
+      _namaController.text = kos.nama;
+      _areaController.text = kos.area;
+      _hargaController.text = kos.harga.toString();
+      _kamarController.text = kos.kamarKosong.toString();
+      _kontakController.text = kos.kontak;
+      _deskripsiController.text = kos.deskripsi ?? '';
+      _fasilitas.addAll(kos.fasilitas);
+    }
+  }
 
   void _redirectToLogin() {
     if (_redirecting || !mounted) return;
@@ -62,8 +81,8 @@ class _KosFormScreenState extends State<KosFormScreen> {
 
     final deskripsi = _deskripsiController.text.trim();
     final kos = Kos(
-      id: '',
-      ownerId: '',
+      id: widget.initialKos?.id ?? '',
+      ownerId: widget.initialKos?.ownerId ?? '',
       nama: _namaController.text.trim(),
       area: _areaController.text.trim(),
       harga: int.parse(_hargaController.text.trim()),
@@ -74,9 +93,10 @@ class _KosFormScreenState extends State<KosFormScreen> {
         for (final o in kFasilitasOptions)
           if (_fasilitas.contains(o)) o,
       ],
+      createdAt: widget.initialKos?.createdAt,
     );
 
-    final ok = await ownerKos.add(kos);
+    final ok = _isEdit ? await ownerKos.update(kos) : await ownerKos.add(kos);
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pop(true);
@@ -97,7 +117,7 @@ class _KosFormScreenState extends State<KosFormScreen> {
     }
     final submitting = context.watch<OwnerKosProvider>().submitting;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tambah Kos')),
+      appBar: AppBar(title: Text(_isEdit ? 'Ubah Kos' : 'Tambah Kos')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/models/kos.dart';
 import 'package:kosfinder/models/kos_filter.dart';
 import 'package:kosfinder/providers/auth_provider.dart';
 import 'package:kosfinder/providers/owner_kos_provider.dart';
@@ -31,7 +32,11 @@ class _FakeGateway implements AuthGateway {
   Future<void> signOut() async {}
 }
 
-Widget _wrapForm(OwnerKosProvider ownerKos, {bool loggedIn = true}) =>
+Widget _wrapForm(
+  OwnerKosProvider ownerKos, {
+  bool loggedIn = true,
+  Kos? initialKos,
+}) =>
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
@@ -43,7 +48,7 @@ Widget _wrapForm(OwnerKosProvider ownerKos, {bool loggedIn = true}) =>
         ),
         ChangeNotifierProvider.value(value: ownerKos),
       ],
-      child: const MaterialApp(home: KosFormScreen()),
+      child: MaterialApp(home: KosFormScreen(initialKos: initialKos)),
     );
 
 Widget _wrapOwnerFlow(OwnerKosProvider ownerKos) => MultiProvider(
@@ -231,6 +236,151 @@ void main() {
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(KosFormScreen), findsNothing);
+  });
+
+  testWidgets('mode ubah terisi data lama dengan benar', (t) async {
+    const existing = Kos(
+      id: 'k-10',
+      ownerId: 'o1',
+      nama: 'Kos Anggrek',
+      area: 'Singaraja',
+      harga: 800000,
+      kamarKosong: 2,
+      kontak: '081122334455',
+      deskripsi: 'Bersih dan tenang',
+      fasilitas: ['WiFi', 'Parkir'],
+    );
+    final ownerKos = OwnerKosProvider(KosRepository());
+
+    await t.pumpWidget(_wrapForm(ownerKos, initialKos: existing));
+
+    expect(find.text('Ubah Kos'), findsOneWidget);
+    expect(find.text('Kos Anggrek'), findsOneWidget);
+    expect(find.text('Singaraja'), findsOneWidget);
+    expect(find.text('800000'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('081122334455'), findsOneWidget);
+    expect(find.text('Bersih dan tenang'), findsOneWidget);
+
+    expect(
+      t
+          .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, 'WiFi'))
+          .value,
+      isTrue,
+    );
+    expect(
+      t
+          .widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'AC'))
+          .value,
+      isFalse,
+    );
+    expect(
+      t
+          .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, 'Parkir'))
+          .value,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+      'mode ubah dari kartu Beranda Pemilik memanggil update dan memperbarui daftar',
+      (t) async {
+    String? updatedId;
+    Map<String, dynamic>? updatedPayload;
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        {
+          'id': 'k-10',
+          'owner_id': 'o1',
+          'nama': 'Kos Anggrek',
+          'area': 'Singaraja',
+          'harga': 800000,
+          'kamar_kosong': 2,
+          'kontak': '081122334455',
+          'deskripsi': 'Dekat kampus',
+          'fasilitas': ['WiFi'],
+          'created_at': '2026-01-01T00:00:00Z',
+        },
+      ],
+      updater: (id, payload) async {
+        updatedId = id;
+        updatedPayload = payload;
+        return {
+          ...payload,
+          'id': id,
+          'owner_id': 'o1',
+          'created_at': '2026-01-01T00:00:00Z',
+        };
+      },
+    ));
+
+    await t.pumpWidget(_wrapOwnerFlow(ownerKos));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Kos Anggrek'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(KosFormScreen), findsOneWidget);
+    expect(find.text('Ubah Kos'), findsOneWidget);
+    expect(find.text('800000'), findsOneWidget);
+
+    await t.enterText(
+        find.widgetWithText(TextFormField, 'Harga per Bulan (Rp)'), '950000');
+    await t.enterText(
+        find.widgetWithText(TextFormField, 'Jumlah Kamar Kosong'), '0');
+    await t.ensureVisible(find.text('Simpan'));
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(KosFormScreen), findsNothing);
+    expect(find.byType(OwnerHomeScreen), findsOneWidget);
+    expect(updatedId, 'k-10');
+    expect(updatedPayload?['harga'], 950000);
+    expect(updatedPayload?['kamar_kosong'], 0);
+    expect(find.text('Singaraja\nRp 950.000/bulan'), findsOneWidget);
+    expect(find.text('Penuh'), findsOneWidget);
+  });
+
+  testWidgets('error jaringan saat ubah menampilkan error dan data lama utuh',
+      (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        {
+          'id': 'k-10',
+          'owner_id': 'o1',
+          'nama': 'Kos Anggrek',
+          'area': 'Singaraja',
+          'harga': 800000,
+          'kamar_kosong': 2,
+          'kontak': '081122334455',
+          'deskripsi': null,
+          'fasilitas': ['WiFi'],
+          'created_at': '2026-01-01T00:00:00Z',
+        },
+      ],
+      updater: (_, _) async => throw const SocketException('offline'),
+    ));
+
+    await t.pumpWidget(_wrapOwnerFlow(ownerKos));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Kos Anggrek'));
+    await t.pumpAndSettle();
+
+    await t.enterText(
+        find.widgetWithText(TextFormField, 'Harga per Bulan (Rp)'), '950000');
+    await t.ensureVisible(find.text('Simpan'));
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(KosFormScreen), findsOneWidget);
+    expect(find.textContaining('internet'), findsOneWidget);
+    expect(find.text('950000'), findsOneWidget);
+    expect(ownerKos.items.single.harga, 800000);
   });
 }
 

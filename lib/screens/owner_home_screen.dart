@@ -39,6 +39,12 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     );
   }
 
+  Future<void> _openEditKos(Kos kos) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => KosFormScreen(initialKos: kos)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -104,7 +110,13 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
           itemCount: provider.items.length,
-          itemBuilder: (_, i) => _OwnerKosCard(kos: provider.items[i]),
+          itemBuilder: (_, i) {
+            final kos = provider.items[i];
+            return _OwnerKosCard(
+              kos: kos,
+              onTap: () => _openEditKos(kos),
+            );
+          },
         );
     }
   }
@@ -112,13 +124,15 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 
 class _OwnerKosCard extends StatelessWidget {
   final Kos kos;
+  final VoidCallback? onTap;
 
-  const _OwnerKosCard({required this.kos});
+  const _OwnerKosCard({required this.kos, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
+        onTap: onTap,
         title: Text(kos.nama),
         subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
         isThreeLine: true,
