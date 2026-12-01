@@ -33,24 +33,31 @@ typedef KosByOwnerFetcher = Future<List<Map<String, dynamic>>> Function(
 /// Mengembalikan id user yang sedang login; null bila belum login.
 typedef CurrentUserIdGetter = String? Function();
 
+/// Menyisipkan satu baris kos (tanpa `owner_id`) dan mengembalikan baris hasil DB.
+typedef KosInserter = Future<Map<String, dynamic>> Function(
+    Map<String, dynamic> payload);
+
 class KosRepository {
   final KosFetcher _fetcher;
   final FilteredKosFetcher _filteredFetcher;
   final KosByIdFetcher _byIdFetcher;
   final KosByOwnerFetcher _byOwnerFetcher;
   final CurrentUserIdGetter _currentUserId;
+  final KosInserter _inserter;
 
   KosRepository(
       {KosFetcher? fetcher,
       FilteredKosFetcher? filteredFetcher,
       KosByIdFetcher? byIdFetcher,
       KosByOwnerFetcher? byOwnerFetcher,
-      CurrentUserIdGetter? currentUserId})
+      CurrentUserIdGetter? currentUserId,
+      KosInserter? inserter})
       : _fetcher = fetcher ?? _defaultFetcher,
         _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher,
         _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher,
         _byOwnerFetcher = byOwnerFetcher ?? _defaultByOwnerFetcher,
-        _currentUserId = currentUserId ?? _defaultCurrentUserId;
+        _currentUserId = currentUserId ?? _defaultCurrentUserId,
+        _inserter = inserter ?? _defaultInserter;
 
   static String? _defaultCurrentUserId() =>
       Supabase.instance.client.auth.currentUser?.id;
@@ -96,6 +103,39 @@ class KosRepository {
         .eq('owner_id', ownerId)
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
+  }
+
+  static Future<Map<String, dynamic>> _defaultInserter(
+      Map<String, dynamic> payload) async {
+    final row = await Supabase.instance.client
+        .from('kos')
+        .insert(payload)
+        .select()
+        .single();
+    return Map<String, dynamic>.from(row);
+  }
+
+  /// Menambah kos baru tanpa mengirim `owner_id` dari klien (diisi default DB).
+  Future<Kos> insert(Kos kos) async {
+    final deskripsiTrimmed = kos.deskripsi?.trim();
+    final payload = Map<String, dynamic>.from(kos.toJson())
+      ..remove('id')
+      ..remove('owner_id')
+      ..remove('created_at')
+      ..['nama'] = kos.nama.trim()
+      ..['area'] = kos.area.trim()
+      ..['kontak'] = kos.kontak.trim()
+      ..['deskripsi'] =
+          (deskripsiTrimmed == null || deskripsiTrimmed.isEmpty)
+              ? null
+              : deskripsiTrimmed
+      ..['fasilitas'] = List<String>.from(kos.fasilitas);
+    try {
+      final row = await _inserter(payload);
+      return Kos.fromJson(row);
+    } catch (e) {
+      throw _translate(e);
+    }
   }
 
   /// Mengambil daftar kos milik pemilik (default: user yang sedang login).

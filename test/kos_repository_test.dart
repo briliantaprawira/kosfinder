@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/models/kos.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   test('fetchAll sukses mengembalikan daftar Kos', () async {
@@ -126,6 +128,93 @@ void main() {
       repo.fetchByOwner(),
       throwsA(isA<AppException>().having((e) => e.message, 'message',
           contains('Tidak dapat terhubung'))),
+    );
+  });
+
+  test('insert sukses tanpa mengirim owner_id, id, atau created_at', () async {
+    Map<String, dynamic>? sentPayload;
+    final repo = KosRepository(
+      inserter: (payload) async {
+        sentPayload = payload;
+        return {
+          'id': 'new-1',
+          'owner_id': 'o1',
+          ...payload,
+          'created_at': '2026-12-02T00:00:00Z',
+        };
+      },
+    );
+
+    const input = Kos(
+      id: 'ignored-id',
+      ownerId: 'ignored-owner',
+      nama: '  Kos Melati  ',
+      area: ' Singaraja ',
+      harga: 750000,
+      kamarKosong: 3,
+      kontak: ' 08123456789 ',
+      deskripsi: '   ',
+      fasilitas: ['WiFi', 'AC'],
+    );
+
+    final created = await repo.insert(input);
+
+    expect(sentPayload, isNotNull);
+    expect(sentPayload!.containsKey('owner_id'), isFalse);
+    expect(sentPayload!.containsKey('id'), isFalse);
+    expect(sentPayload!.containsKey('created_at'), isFalse);
+    expect(sentPayload!['nama'], 'Kos Melati');
+    expect(sentPayload!['area'], 'Singaraja');
+    expect(sentPayload!['harga'], 750000);
+    expect(sentPayload!['kamar_kosong'], 3);
+    expect(sentPayload!['kontak'], '08123456789');
+    expect(sentPayload!['deskripsi'], isNull);
+    expect(sentPayload!['fasilitas'], ['WiFi', 'AC']);
+
+    expect(created.id, 'new-1');
+    expect(created.ownerId, 'o1');
+    expect(created.nama, 'Kos Melati');
+  });
+
+  test('insert error jaringan -> AppException Indonesia', () async {
+    final repo = KosRepository(
+      inserter: (_) async => throw const SocketException('offline'),
+    );
+    const input = Kos(
+      id: '',
+      ownerId: '',
+      nama: 'Kos A',
+      area: 'Singaraja',
+      harga: 500000,
+      kamarKosong: 1,
+      kontak: '0812',
+    );
+    expect(
+      repo.insert(input),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Tidak dapat terhubung'))),
+    );
+  });
+
+  test('insert error server (PostgrestException) -> AppException Indonesia',
+      () async {
+    final repo = KosRepository(
+      inserter: (_) async =>
+          throw const PostgrestException(message: 'permission denied'),
+    );
+    const input = Kos(
+      id: '',
+      ownerId: '',
+      nama: 'Kos A',
+      area: 'Singaraja',
+      harga: 500000,
+      kamarKosong: 1,
+      kontak: '0812',
+    );
+    expect(
+      repo.insert(input),
+      throwsA(isA<AppException>().having(
+          (e) => e.message, 'message', contains('Terjadi kesalahan pada server'))),
     );
   });
 }
