@@ -1,0 +1,60 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/providers/kos_provider.dart';
+import 'package:kosfinder/repositories/kos_repository.dart';
+
+Map<String, dynamic> _row() => {
+      'id': '1',
+      'owner_id': 'o1',
+      'nama': 'Kos A',
+      'area': 'Singaraja',
+      'harga': 500000,
+      'kamar_kosong': 2,
+      'kontak': '0812',
+      'deskripsi': null,
+      'fasilitas': ['WiFi'],
+      'created_at': null,
+    };
+
+void main() {
+  test('status awal loading', () {
+    final p = KosProvider(KosRepository(fetcher: () async => []));
+    expect(p.status, KosStatus.loading);
+  });
+
+  test('load sukses -> data', () async {
+    final p = KosProvider(KosRepository(fetcher: () async => [_row()]));
+    await p.load();
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+  });
+
+  test('load kosong -> empty', () async {
+    final p = KosProvider(KosRepository(fetcher: () async => []));
+    await p.load();
+    expect(p.status, KosStatus.empty);
+    expect(p.items, isEmpty);
+  });
+
+  test('load gagal -> error, lalu load lagi (coba lagi) pulih', () async {
+    var fail = true;
+    final p = KosProvider(KosRepository(fetcher: () async {
+      if (fail) throw const SocketException('x');
+      return [_row()];
+    }));
+    final states = <KosStatus>[];
+    p.addListener(() => states.add(p.status));
+
+    await p.load();
+    expect(p.status, KosStatus.error);
+    expect(p.errorMessage, contains('internet'));
+
+    fail = false;
+    await p.load();
+    expect(p.status, KosStatus.data);
+    expect(p.errorMessage, isNull);
+    expect(states, contains(KosStatus.loading));
+  });
+}
+
