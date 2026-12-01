@@ -51,3 +51,9 @@ app.*.map.json
 .env
 .env.*
 env.json 
+
+
+# Android signing
+key.properties
+*.jks
+*.keystore
