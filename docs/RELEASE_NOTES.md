@@ -15,3 +15,4 @@ Rilis pertama **KosFinder** — aplikasi Android (Flutter + Supabase) untuk menc
 1. Unduh file `app-release.apk` dari aset rilis ini.
 2. Buka file APK di perangkat Android (izinkan instalasi dari sumber tidak dikenal jika diminta).
 3. Pasang dan jalankan aplikasi **KosFinder**.
+
