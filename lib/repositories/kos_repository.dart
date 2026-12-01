@@ -26,18 +26,34 @@ typedef FilteredKosFetcher = Future<List<Map<String, dynamic>>> Function(
 /// Mengambil satu baris kos berdasarkan id; null bila tidak ada.
 typedef KosByIdFetcher = Future<Map<String, dynamic>?> Function(String id);
 
+/// Mengambil baris kos milik pemilik berdasarkan [ownerId].
+typedef KosByOwnerFetcher = Future<List<Map<String, dynamic>>> Function(
+    String ownerId);
+
+/// Mengembalikan id user yang sedang login; null bila belum login.
+typedef CurrentUserIdGetter = String? Function();
+
 class KosRepository {
   final KosFetcher _fetcher;
   final FilteredKosFetcher _filteredFetcher;
   final KosByIdFetcher _byIdFetcher;
+  final KosByOwnerFetcher _byOwnerFetcher;
+  final CurrentUserIdGetter _currentUserId;
 
   KosRepository(
       {KosFetcher? fetcher,
       FilteredKosFetcher? filteredFetcher,
-      KosByIdFetcher? byIdFetcher})
+      KosByIdFetcher? byIdFetcher,
+      KosByOwnerFetcher? byOwnerFetcher,
+      CurrentUserIdGetter? currentUserId})
       : _fetcher = fetcher ?? _defaultFetcher,
         _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher,
-        _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher;
+        _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher,
+        _byOwnerFetcher = byOwnerFetcher ?? _defaultByOwnerFetcher,
+        _currentUserId = currentUserId ?? _defaultCurrentUserId;
+
+  static String? _defaultCurrentUserId() =>
+      Supabase.instance.client.auth.currentUser?.id;
 
   static Future<List<Map<String, dynamic>>> _defaultFetcher(
           {String? areaPattern}) =>
@@ -70,6 +86,30 @@ class KosRepository {
         .select()
         .eq('id', id)
         .maybeSingle();
+  }
+
+  static Future<List<Map<String, dynamic>>> _defaultByOwnerFetcher(
+      String ownerId) async {
+    final rows = await Supabase.instance.client
+        .from('kos')
+        .select()
+        .eq('owner_id', ownerId)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Mengambil daftar kos milik pemilik (default: user yang sedang login).
+  Future<List<Kos>> fetchByOwner({String? ownerId}) async {
+    final uid = (ownerId ?? _currentUserId())?.trim() ?? '';
+    if (uid.isEmpty) {
+      throw const AppException('Sesi tidak ditemukan. Silakan masuk kembali.');
+    }
+    try {
+      final rows = await _byOwnerFetcher(uid);
+      return rows.map(Kos.fromJson).where((k) => k.ownerId == uid).toList();
+    } catch (e) {
+      throw _translate(e);
+    }
   }
 
   /// Mengambil satu kos; null bila tidak ada (mis. sudah dihapus).

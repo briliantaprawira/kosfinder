@@ -85,6 +85,49 @@ void main() {
           contains('Tidak dapat terhubung'))),
     );
   });
+
+  test('fetchByOwner hanya mengembalikan kos milik pemilik', () async {
+    String? requestedOwner;
+    final repo = KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (ownerId) async {
+        requestedOwner = ownerId;
+        return [
+          row(),
+          {...row(), 'id': '2', 'owner_id': 'o2', 'nama': 'Kos Lain'},
+        ];
+      },
+    );
+    final result = await repo.fetchByOwner();
+    expect(requestedOwner, 'o1');
+    expect(result.length, 1);
+    expect(result.single.ownerId, 'o1');
+    expect(result.single.nama, 'Kos A');
+  });
+
+  test('fetchByOwner tanpa sesi -> AppException', () async {
+    final repo = KosRepository(
+      currentUserId: () => null,
+      byOwnerFetcher: (_) async => [],
+    );
+    expect(
+      repo.fetchByOwner(),
+      throwsA(isA<AppException>().having(
+          (e) => e.message, 'message', contains('Sesi tidak ditemukan'))),
+    );
+  });
+
+  test('fetchByOwner error jaringan -> AppException Indonesia', () async {
+    final repo = KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => throw const SocketException('offline'),
+    );
+    expect(
+      repo.fetchByOwner(),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Tidak dapat terhubung'))),
+    );
+  });
 }
 
 
