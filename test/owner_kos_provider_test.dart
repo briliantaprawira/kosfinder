@@ -275,5 +275,97 @@ void main() {
     expect(p.submitting, isFalse);
     expect(p.items.single.nama, 'Kos Baru');
   });
+
+  test('delete sukses menghapus item yang sesuai dari daftar', () async {
+    String? deletedId;
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'o1', 'Kos Pertama'),
+        _row('2', 'o1', 'Kos Kedua'),
+      ],
+      deleter: (id) async {
+        deletedId = id;
+      },
+    ));
+    await p.load();
+
+    final ok = await p.delete('1');
+
+    expect(ok, isTrue);
+    expect(deletedId, '1');
+    expect(p.submitting, isFalse);
+    expect(p.submitError, isNull);
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+    expect(p.items.single.id, '2');
+    expect(p.items.single.nama, 'Kos Kedua');
+  });
+
+  test('delete item terakhir mengubah status ke empty', () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'o1', 'Kos Satu-satunya'),
+      ],
+      deleter: (_) async {},
+    ));
+    await p.load();
+
+    final ok = await p.delete('1');
+
+    expect(ok, isTrue);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, isNull);
+    expect(p.status, KosStatus.empty);
+    expect(p.items, isEmpty);
+  });
+
+  test('delete gagal jaringan -> submitError terisi, kos tetap ada', () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'o1', 'Kos Lama'),
+      ],
+      deleter: (_) async => throw const SocketException('offline'),
+    ));
+    await p.load();
+
+    final ok = await p.delete('1');
+
+    expect(ok, isFalse);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, contains('internet'));
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+    expect(p.items.single.id, '1');
+    expect(p.items.single.nama, 'Kos Lama');
+  });
+
+  test('delete mencegah pengiriman ganda saat proses masih berjalan', () async {
+    final completer = Completer<void>();
+    var deleteCalls = 0;
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [_row('1', 'o1', 'Kos Lama')],
+      deleter: (_) {
+        deleteCalls++;
+        return completer.future;
+      },
+    ));
+    await p.load();
+
+    final first = p.delete('1');
+    expect(p.submitting, isTrue);
+    final second = await p.delete('1');
+    expect(second, isFalse);
+    expect(deleteCalls, 1);
+
+    completer.complete();
+    expect(await first, isTrue);
+    expect(p.submitting, isFalse);
+    expect(p.status, KosStatus.empty);
+    expect(p.items, isEmpty);
+  });
 }
 

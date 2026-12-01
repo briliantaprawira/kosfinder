@@ -102,5 +102,32 @@ class OwnerKosProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Menghapus kos milik pemilik berdasarkan [id]. Mengembalikan true bila berhasil.
+  /// Daftar kos tetap utuh bila gagal.
+  Future<bool> delete(String id) async {
+    if (_submitting) return false;
+    _submitting = true;
+    _submitError = null;
+    notifyListeners();
+    try {
+      await _repository.delete(id);
+      _items = _items.where((item) => item.id != id).toList();
+      _status = _items.isEmpty ? KosStatus.empty : KosStatus.data;
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } on AppException catch (e) {
+      _submitError = e.message;
+      _submitting = false;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _submitError = 'Terjadi kesalahan. Coba lagi.';
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
 }
 

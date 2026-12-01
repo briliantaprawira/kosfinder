@@ -329,6 +329,56 @@ void main() {
           contains('Terjadi kesalahan pada server'))),
     );
   });
+
+  test('delete sukses mengirim id', () async {
+    String? deletedId;
+    final repo = KosRepository(
+      deleter: (id) async {
+        deletedId = id;
+      },
+    );
+
+    await repo.delete(' k-1 ');
+    expect(deletedId, 'k-1');
+  });
+
+  test('delete dengan id kosong -> AppException', () async {
+    final repo = KosRepository(
+      deleter: (_) async {},
+    );
+
+    expect(
+      repo.delete('   '),
+      throwsA(isA<AppException>().having(
+          (e) => e.message, 'message', contains('ID kos tidak valid'))),
+    );
+  });
+
+  test('delete error jaringan -> AppException Indonesia', () async {
+    final repo = KosRepository(
+      deleter: (_) async => throw const SocketException('offline'),
+    );
+
+    expect(
+      repo.delete('k-1'),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Tidak dapat terhubung'))),
+    );
+  });
+
+  test('delete error server (PostgrestException) -> AppException Indonesia',
+      () async {
+    final repo = KosRepository(
+      deleter: (_) async =>
+          throw const PostgrestException(message: 'permission denied'),
+    );
+
+    expect(
+      repo.delete('k-1'),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Terjadi kesalahan pada server'))),
+    );
+  });
 }
 
 

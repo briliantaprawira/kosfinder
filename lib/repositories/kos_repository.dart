@@ -41,6 +41,9 @@ typedef KosInserter = Future<Map<String, dynamic>> Function(
 typedef KosUpdater = Future<Map<String, dynamic>> Function(
     String id, Map<String, dynamic> payload);
 
+/// Menghapus satu baris kos berdasarkan [id].
+typedef KosDeleter = Future<void> Function(String id);
+
 class KosRepository {
   final KosFetcher _fetcher;
   final FilteredKosFetcher _filteredFetcher;
@@ -49,6 +52,7 @@ class KosRepository {
   final CurrentUserIdGetter _currentUserId;
   final KosInserter _inserter;
   final KosUpdater _updater;
+  final KosDeleter _deleter;
 
   KosRepository(
       {KosFetcher? fetcher,
@@ -57,14 +61,16 @@ class KosRepository {
       KosByOwnerFetcher? byOwnerFetcher,
       CurrentUserIdGetter? currentUserId,
       KosInserter? inserter,
-      KosUpdater? updater})
+      KosUpdater? updater,
+      KosDeleter? deleter})
       : _fetcher = fetcher ?? _defaultFetcher,
         _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher,
         _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher,
         _byOwnerFetcher = byOwnerFetcher ?? _defaultByOwnerFetcher,
         _currentUserId = currentUserId ?? _defaultCurrentUserId,
         _inserter = inserter ?? _defaultInserter,
-        _updater = updater ?? _defaultUpdater;
+        _updater = updater ?? _defaultUpdater,
+        _deleter = deleter ?? _defaultDeleter;
 
   static String? _defaultCurrentUserId() =>
       Supabase.instance.client.auth.currentUser?.id;
@@ -135,6 +141,10 @@ class KosRepository {
     return Map<String, dynamic>.from(row);
   }
 
+  static Future<void> _defaultDeleter(String id) async {
+    await Supabase.instance.client.from('kos').delete().eq('id', id);
+  }
+
   static Map<String, dynamic> _buildPayload(Kos kos) {
     final deskripsiTrimmed = kos.deskripsi?.trim();
     return Map<String, dynamic>.from(kos.toJson())
@@ -172,6 +182,19 @@ class KosRepository {
     try {
       final row = await _updater(id, payload);
       return Kos.fromJson(row);
+    } catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  /// Menghapus satu kos berdasarkan [id].
+  Future<void> delete(String id) async {
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty) {
+      throw const AppException('ID kos tidak valid.');
+    }
+    try {
+      await _deleter(trimmedId);
     } catch (e) {
       throw _translate(e);
     }
