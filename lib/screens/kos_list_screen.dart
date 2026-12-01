@@ -12,6 +12,14 @@ class KosListScreen extends StatefulWidget {
 }
 
 class _KosListScreenState extends State<KosListScreen> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -25,7 +33,24 @@ class _KosListScreenState extends State<KosListScreen> {
     final provider = context.watch<KosProvider>();
     return Scaffold(
       appBar: AppBar(title: const Text('KosFinder')),
-      body: _buildBody(provider),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Cari area (mis. Singaraja)',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: provider.setArea,
+            ),
+          ),
+          Expanded(child: _buildBody(provider)),
+        ],
+      ),
     );
   }
 
@@ -34,7 +59,11 @@ class _KosListScreenState extends State<KosListScreen> {
       case KosStatus.loading:
         return const Center(child: CircularProgressIndicator());
       case KosStatus.empty:
-        return const Center(child: Text('Belum ada kos'));
+        return Center(
+          child: Text(provider.area.trim().isEmpty
+              ? 'Belum ada kos'
+              : 'Kos tidak ditemukan'),
+        );
       case KosStatus.error:
         return Center(
           child: Padding(

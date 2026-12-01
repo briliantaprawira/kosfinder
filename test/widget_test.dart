@@ -73,5 +73,42 @@ void main() {
     await tester.pump();
     expect(find.text('Kos A'), findsOneWidget);
   });
-}
 
+  testWidgets('cari area: ketik -> hasil, kosong, error', (tester) async {
+    final patterns = <String?>[];
+    var fail = false;
+    await tester.pumpWidget(_app(({areaPattern}) async {
+      patterns.add(areaPattern);
+      if (fail) throw const SocketException('x');
+      if (areaPattern == null) return [_row('Kos A', 1), _row('Kos B', 1)];
+      if (areaPattern == '%singaraja%') return [_row('Kos A', 1)];
+      return [];
+    }));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos B'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'singaraja');
+    await tester.pump();
+    await tester.pump();
+    expect(patterns.last, '%singaraja%');
+    expect(find.text('Kos A'), findsOneWidget);
+    expect(find.text('Kos B'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos tidak ditemukan'), findsOneWidget);
+
+    fail = true;
+    await tester.enterText(find.byType(TextField), 'abc');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Coba lagi'), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos tidak ditemukan'), findsOneWidget);
+  });
+}
