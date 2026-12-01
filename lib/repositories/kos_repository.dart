@@ -240,9 +240,21 @@ class KosRepository {
     }
   }
 
+  static bool isNetworkError(Object e) {
+    if (e is SocketException || e is HandshakeException) return true;
+    final msg = e.toString().toLowerCase();
+    return msg.contains('socketexception') ||
+        msg.contains('clientexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('connection refused') ||
+        msg.contains('connection closed') ||
+        msg.contains('handshakeexception');
+  }
+
   static AppException _translate(Object e) {
     if (e is AppException) return e;
-    if (e is SocketException) {
+    if (isNetworkError(e)) {
       return const AppException(
           'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
     }

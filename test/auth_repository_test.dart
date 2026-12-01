@@ -84,6 +84,10 @@ void main() {
     gw.error = AuthRetryableFetchException(message: 'x');
     expect(await msgOf(() => repo.signOut()),
         'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
+    gw.error = Exception(
+        'ClientException with SocketException: Failed host lookup');
+    expect(await msgOf(() => repo.signIn('a@b.com', 'secret1')),
+        'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
   });
 
   test('error lain', () async {

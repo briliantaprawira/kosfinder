@@ -88,6 +88,19 @@ void main() {
     );
   });
 
+  test('fetchAll ClientException (mode pesawat) -> AppException koneksi',
+      () async {
+    final repo = KosRepository(
+      fetcher: ({areaPattern}) async =>
+          throw Exception('ClientException with SocketException: Failed host lookup'),
+    );
+    expect(
+      repo.fetchAll(),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Tidak dapat terhubung ke internet'))),
+    );
+  });
+
   test('fetchByOwner hanya mengembalikan kos milik pemilik', () async {
     String? requestedOwner;
     final repo = KosRepository(

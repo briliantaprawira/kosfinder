@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'kos_repository.dart' show AppException;
+import 'kos_repository.dart' show AppException, KosRepository;
 
 /// Klien auth tipis; bisa diganti fake di test.
 abstract class AuthGateway {
@@ -27,7 +27,16 @@ class SupabaseAuthGateway implements AuthGateway {
       _auth.signInWithPassword(email: email, password: password);
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      try {
+        await _auth.signOut(scope: SignOutScope.local);
+      } catch (_) {}
+      rethrow;
+    }
+  }
 
   @override
   String? get currentEmail => _auth.currentSession?.user.email;
@@ -79,7 +88,7 @@ class AuthRepository {
       }
       return const AppException('Terjadi kesalahan. Coba lagi.');
     }
-    if (e is SocketException || e is HttpException) {
+    if (KosRepository.isNetworkError(e) || e is HttpException) {
       return const AppException(
           'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
     }
