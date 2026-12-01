@@ -50,6 +50,28 @@ void main() {
     expect(p.status, KosStatus.data);
   });
 
+  test('loadDetail: ada, tidak ada, error', () async {
+    Map<String, dynamic>? result = _row();
+    var fail = false;
+    final p = KosProvider(KosRepository(byIdFetcher: (id) async {
+      if (fail) throw const SocketException('x');
+      return result;
+    }));
+    await p.loadDetail('1');
+    expect(p.detailStatus, KosStatus.data);
+    expect(p.detail?.nama, 'Kos A');
+
+    result = null;
+    await p.loadDetail('1');
+    expect(p.detailStatus, KosStatus.empty);
+    expect(p.detail, isNull);
+
+    fail = true;
+    await p.loadDetail('1');
+    expect(p.detailStatus, KosStatus.error);
+    expect(p.detailError, contains('internet'));
+  });
+
   test('load gagal -> error, lalu load lagi (coba lagi) pulih', () async {
     var fail = true;
     final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async {

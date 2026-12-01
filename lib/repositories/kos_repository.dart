@@ -23,13 +23,21 @@ typedef KosFetcher = Future<List<Map<String, dynamic>>> Function(
 typedef FilteredKosFetcher = Future<List<Map<String, dynamic>>> Function(
     {String? areaPattern, required KosFilter filter});
 
+/// Mengambil satu baris kos berdasarkan id; null bila tidak ada.
+typedef KosByIdFetcher = Future<Map<String, dynamic>?> Function(String id);
+
 class KosRepository {
   final KosFetcher _fetcher;
   final FilteredKosFetcher _filteredFetcher;
+  final KosByIdFetcher _byIdFetcher;
 
-  KosRepository({KosFetcher? fetcher, FilteredKosFetcher? filteredFetcher})
+  KosRepository(
+      {KosFetcher? fetcher,
+      FilteredKosFetcher? filteredFetcher,
+      KosByIdFetcher? byIdFetcher})
       : _fetcher = fetcher ?? _defaultFetcher,
-        _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher;
+        _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher,
+        _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher;
 
   static Future<List<Map<String, dynamic>>> _defaultFetcher(
           {String? areaPattern}) =>
@@ -56,6 +64,24 @@ class KosRepository {
     return a.isEmpty ? null : '%$a%';
   }
 
+  static Future<Map<String, dynamic>?> _defaultByIdFetcher(String id) async {
+    return await Supabase.instance.client
+        .from('kos')
+        .select()
+        .eq('id', id)
+        .maybeSingle();
+  }
+
+  /// Mengambil satu kos; null bila tidak ada (mis. sudah dihapus).
+  Future<Kos?> fetchById(String id) async {
+    try {
+      final row = await _byIdFetcher(id);
+      return row == null ? null : Kos.fromJson(row);
+    } catch (e) {
+      throw _translate(e);
+    }
+  }
+
   Future<List<Kos>> fetchAll({String? area, KosFilter? filter}) async {
     final f = filter ?? KosFilter.empty;
     if (!f.valid) {
@@ -67,18 +93,26 @@ class KosRepository {
           ? await _fetcher(areaPattern: pattern)
           : await _filteredFetcher(areaPattern: pattern, filter: f);
       return rows.map(Kos.fromJson).toList();
-    } on SocketException {
-      throw const AppException(
-          'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
-    } on TimeoutException {
-      throw const AppException('Koneksi terlalu lama. Coba lagi.');
-    } on HttpException {
-      throw const AppException(
-          'Tidak dapat terhubung ke server. Coba lagi.');
-    } on PostgrestException {
-      throw const AppException('Terjadi kesalahan pada server. Coba lagi.');
-    } catch (_) {
-      throw const AppException('Terjadi kesalahan. Coba lagi.');
+    } catch (e) {
+      throw _translate(e);
     }
+  }
+
+  static AppException _translate(Object e) {
+    if (e is AppException) return e;
+    if (e is SocketException) {
+      return const AppException(
+          'Tidak dapat terhubung ke internet. Periksa koneksi Anda.');
+    }
+    if (e is TimeoutException) {
+      return const AppException('Koneksi terlalu lama. Coba lagi.');
+    }
+    if (e is HttpException) {
+      return const AppException('Tidak dapat terhubung ke server. Coba lagi.');
+    }
+    if (e is PostgrestException) {
+      return const AppException('Terjadi kesalahan pada server. Coba lagi.');
+    }
+    return const AppException('Terjadi kesalahan. Coba lagi.');
   }
 }

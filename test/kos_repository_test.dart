@@ -41,6 +41,40 @@ void main() {
     expect(patterns, ['%singaraja%', '%Buleleng%', null, null, null]);
   });
 
+  Map<String, dynamic> row() => {
+        'id': '1',
+        'owner_id': 'o1',
+        'nama': 'Kos A',
+        'area': 'Singaraja',
+        'harga': 500000,
+        'kamar_kosong': 2,
+        'kontak': '0812',
+        'deskripsi': null,
+        'fasilitas': ['WiFi'],
+        'created_at': null,
+      };
+
+  test('fetchById ada -> Kos', () async {
+    final repo = KosRepository(byIdFetcher: (id) async => row());
+    final k = await repo.fetchById('1');
+    expect(k?.nama, 'Kos A');
+  });
+
+  test('fetchById tidak ada -> null', () async {
+    final repo = KosRepository(byIdFetcher: (id) async => null);
+    expect(await repo.fetchById('x'), isNull);
+  });
+
+  test('fetchById error jaringan -> AppException Indonesia', () async {
+    final repo = KosRepository(
+        byIdFetcher: (id) async => throw const SocketException('offline'));
+    expect(
+      repo.fetchById('1'),
+      throwsA(isA<AppException>().having(
+          (e) => e.message, 'message', contains('Tidak dapat terhubung'))),
+    );
+  });
+
   test('fetchAll error jaringan -> AppException berpesan Indonesia', () async {
     final repo = KosRepository(
       fetcher: ({areaPattern}) async => throw const SocketException('offline'),

@@ -38,6 +38,34 @@ class KosProvider extends ChangeNotifier {
     return load();
   }
 
+  KosStatus _detailStatus = KosStatus.loading;
+  Kos? _detail;
+  String? _detailError;
+
+  /// Status detail: loading, data (ada), empty (tidak tersedia), error.
+  KosStatus get detailStatus => _detailStatus;
+  Kos? get detail => _detail;
+  String? get detailError => _detailError;
+
+  /// Memuat detail satu kos. Juga dipakai untuk "Coba lagi".
+  Future<void> loadDetail(String id) async {
+    _detailStatus = KosStatus.loading;
+    _detail = null;
+    _detailError = null;
+    notifyListeners();
+    try {
+      _detail = await _repository.fetchById(id);
+      _detailStatus = _detail == null ? KosStatus.empty : KosStatus.data;
+    } on AppException catch (e) {
+      _detailError = e.message;
+      _detailStatus = KosStatus.error;
+    } catch (_) {
+      _detailError = 'Terjadi kesalahan. Coba lagi.';
+      _detailStatus = KosStatus.error;
+    }
+    notifyListeners();
+  }
+
   /// Memuat daftar kos. Juga dipakai untuk "Coba lagi".
   Future<void> load() async {
     _status = KosStatus.loading;
