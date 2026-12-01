@@ -3,9 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../models/kos.dart';
 import '../models/kos_filter.dart';
+import '../providers/auth_provider.dart';
 import '../providers/kos_provider.dart';
 import 'filter_sheet.dart';
 import 'kos_detail_screen.dart';
+import 'login_screen.dart';
+import 'owner_home_screen.dart';
 
 class KosListScreen extends StatefulWidget {
   const KosListScreen({super.key});
@@ -31,6 +34,20 @@ class _KosListScreenState extends State<KosListScreen> {
     });
   }
 
+  Future<void> _openPemilik() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isLoggedIn) {
+      final ok = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+      if (ok != true || !mounted) return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const OwnerHomeScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<KosProvider>();
@@ -38,6 +55,10 @@ class _KosListScreenState extends State<KosListScreen> {
       appBar: AppBar(
         title: const Text('KosFinder'),
         actions: [
+          TextButton(
+            onPressed: _openPemilik,
+            child: const Text('Pemilik'),
+          ),
           IconButton(
             tooltip: 'Filter',
             icon: Icon(provider.filter.isEmpty
