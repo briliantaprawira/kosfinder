@@ -29,7 +29,7 @@ Widget _app(KosFetcher fetcher) => ChangeNotifierProvider(
 void main() {
   testWidgets('loading menampilkan indikator', (tester) async {
     final c = Completer<List<Map<String, dynamic>>>();
-    await tester.pumpWidget(_app(() => c.future));
+    await tester.pumpWidget(_app(({areaPattern}) => c.future));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     c.complete([]);
@@ -39,7 +39,7 @@ void main() {
   testWidgets('data: kartu nama, area, harga/bulan, label Penuh',
       (tester) async {
     await tester.pumpWidget(
-        _app(() async => [_row('Kos A', 2), _row('Kos B', 0)]));
+        _app(({areaPattern}) async => [_row('Kos A', 2), _row('Kos B', 0)]));
     await tester.pump();
     await tester.pump();
     expect(find.text('Kos A'), findsOneWidget);
@@ -49,7 +49,7 @@ void main() {
   });
 
   testWidgets('kosong menampilkan "Belum ada kos"', (tester) async {
-    await tester.pumpWidget(_app(() async => []));
+    await tester.pumpWidget(_app(({areaPattern}) async => []));
     await tester.pump();
     await tester.pump();
     expect(find.text('Belum ada kos'), findsOneWidget);
@@ -58,7 +58,7 @@ void main() {
   testWidgets('error menampilkan pesan dan Coba lagi memuat ulang',
       (tester) async {
     var fail = true;
-    await tester.pumpWidget(_app(() async {
+    await tester.pumpWidget(_app(({areaPattern}) async {
       if (fail) throw const SocketException('x');
       return [_row('Kos A', 1)];
     }));
@@ -74,3 +74,4 @@ void main() {
     expect(find.text('Kos A'), findsOneWidget);
   });
 }
+

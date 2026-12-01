@@ -18,13 +18,22 @@ class KosProvider extends ChangeNotifier {
   List<Kos> get items => _items;
   String? get errorMessage => _errorMessage;
 
+  String _area = '';
+  String get area => _area;
+
+  /// Mengatur kata kunci area lalu memuat ulang. Kosong = semua kos.
+  Future<void> setArea(String area) {
+    _area = area;
+    return load();
+  }
+
   /// Memuat daftar kos. Juga dipakai untuk "Coba lagi".
   Future<void> load() async {
     _status = KosStatus.loading;
     _errorMessage = null;
     notifyListeners();
     try {
-      _items = await _repository.fetchAll();
+      _items = await _repository.fetchAll(area: _area);
       _status = _items.isEmpty ? KosStatus.empty : KosStatus.data;
     } on AppException catch (e) {
       _items = const [];

@@ -14,24 +14,34 @@ class AppException implements Exception {
 }
 
 /// Klien data: mengembalikan baris JSON tabel `kos`. Bisa diganti fake di test.
-typedef KosFetcher = Future<List<Map<String, dynamic>>> Function();
+/// [areaPattern] berisi pola `ilike` (mis. `%singaraja%`), null = semua.
+typedef KosFetcher = Future<List<Map<String, dynamic>>> Function(
+    {String? areaPattern});
 
 class KosRepository {
   final KosFetcher _fetcher;
 
   KosRepository({KosFetcher? fetcher}) : _fetcher = fetcher ?? _defaultFetcher;
 
-  static Future<List<Map<String, dynamic>>> _defaultFetcher() async {
-    final rows = await Supabase.instance.client
-        .from('kos')
-        .select()
-        .order('created_at', ascending: false);
+  static Future<List<Map<String, dynamic>>> _defaultFetcher(
+      {String? areaPattern}) async {
+    var query = Supabase.instance.client.from('kos').select();
+    if (areaPattern != null) {
+      query = query.ilike('area', areaPattern);
+    }
+    final rows = await query.order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  Future<List<Kos>> fetchAll() async {
+  /// Pola `ilike` untuk [area]; null bila kosong/spasi saja (= semua).
+  static String? areaPatternOf(String? area) {
+    final a = area?.trim() ?? '';
+    return a.isEmpty ? null : '%$a%';
+  }
+
+  Future<List<Kos>> fetchAll({String? area}) async {
     try {
-      final rows = await _fetcher();
+      final rows = await _fetcher(areaPattern: areaPatternOf(area));
       return rows.map(Kos.fromJson).toList();
     } on SocketException {
       throw const AppException(

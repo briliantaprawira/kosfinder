@@ -6,7 +6,7 @@ import 'package:kosfinder/repositories/kos_repository.dart';
 void main() {
   test('fetchAll sukses mengembalikan daftar Kos', () async {
     final repo = KosRepository(
-      fetcher: () async => [
+      fetcher: ({areaPattern}) async => [
         {
           'id': '1',
           'owner_id': 'o1',
@@ -27,9 +27,23 @@ void main() {
     expect(result.first.penuh, true);
   });
 
+  test('area dibentuk ilike %x%; kosong/spasi = semua', () async {
+    final patterns = <String?>[];
+    final repo = KosRepository(fetcher: ({areaPattern}) async {
+      patterns.add(areaPattern);
+      return [];
+    });
+    await repo.fetchAll(area: 'singaraja');
+    await repo.fetchAll(area: '  Buleleng ');
+    await repo.fetchAll(area: '');
+    await repo.fetchAll(area: '   ');
+    await repo.fetchAll();
+    expect(patterns, ['%singaraja%', '%Buleleng%', null, null, null]);
+  });
+
   test('fetchAll error jaringan -> AppException berpesan Indonesia', () async {
     final repo = KosRepository(
-      fetcher: () async => throw const SocketException('offline'),
+      fetcher: ({areaPattern}) async => throw const SocketException('offline'),
     );
     expect(
       repo.fetchAll(),
@@ -38,4 +52,5 @@ void main() {
     );
   });
 }
+
 

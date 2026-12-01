@@ -19,27 +19,40 @@ Map<String, dynamic> _row() => {
 
 void main() {
   test('status awal loading', () {
-    final p = KosProvider(KosRepository(fetcher: () async => []));
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async => []));
     expect(p.status, KosStatus.loading);
   });
 
   test('load sukses -> data', () async {
-    final p = KosProvider(KosRepository(fetcher: () async => [_row()]));
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async => [_row()]));
     await p.load();
     expect(p.status, KosStatus.data);
     expect(p.items.length, 1);
   });
 
   test('load kosong -> empty', () async {
-    final p = KosProvider(KosRepository(fetcher: () async => []));
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async => []));
     await p.load();
     expect(p.status, KosStatus.empty);
     expect(p.items, isEmpty);
   });
 
+  test('setArea memuat ulang dengan area; kosong = semua', () async {
+    final patterns = <String?>[];
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async {
+      patterns.add(areaPattern);
+      return [_row()];
+    }));
+    await p.setArea('singaraja');
+    await p.setArea('');
+    expect(p.area, '');
+    expect(patterns, ['%singaraja%', null]);
+    expect(p.status, KosStatus.data);
+  });
+
   test('load gagal -> error, lalu load lagi (coba lagi) pulih', () async {
     var fail = true;
-    final p = KosProvider(KosRepository(fetcher: () async {
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) async {
       if (fail) throw const SocketException('x');
       return [_row()];
     }));
@@ -57,4 +70,5 @@ void main() {
     expect(states, contains(KosStatus.loading));
   });
 }
+
 
