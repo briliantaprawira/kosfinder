@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kosfinder/providers/auth_provider.dart';
 import 'package:kosfinder/providers/kos_provider.dart';
+import 'package:kosfinder/providers/owner_kos_provider.dart';
 import 'package:kosfinder/repositories/auth_repository.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
 import 'package:kosfinder/screens/kos_list_screen.dart';
@@ -31,7 +34,29 @@ class _FakeGateway implements AuthGateway {
   }
 }
 
-Widget _app(_FakeGateway gw) => MultiProvider(
+Map<String, dynamic> _row(
+  String id,
+  String nama, {
+  String ownerId = 'owner-1',
+  String area = 'Singaraja',
+  int harga = 600000,
+  int kamarKosong = 2,
+}) =>
+    {
+      'id': id,
+      'owner_id': ownerId,
+      'nama': nama,
+      'area': area,
+      'harga': harga,
+      'kamar_kosong': kamarKosong,
+      'kontak': '08123456789',
+      'deskripsi': null,
+      'fasilitas': ['WiFi'],
+      'created_at': null,
+    };
+
+Widget _app(_FakeGateway gw, {KosByOwnerFetcher? byOwnerFetcher}) =>
+    MultiProvider(
       providers: [
         ChangeNotifierProvider(
           create: (_) => KosProvider(
@@ -41,8 +66,29 @@ Widget _app(_FakeGateway gw) => MultiProvider(
         ChangeNotifierProvider(
           create: (_) => AuthProvider(AuthRepository(gateway: gw)),
         ),
+        ChangeNotifierProvider(
+          create: (_) => OwnerKosProvider(
+            KosRepository(
+              currentUserId: () => 'owner-1',
+              byOwnerFetcher: byOwnerFetcher ?? (_) async => [],
+            ),
+          ),
+        ),
       ],
       child: const MaterialApp(home: KosListScreen()),
+    );
+
+Widget _ownerScreen(OwnerKosProvider ownerKos, {String email = 'owner@kos.id'}) =>
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            AuthRepository(gateway: _FakeGateway(initialEmail: email)),
+          ),
+        ),
+        ChangeNotifierProvider.value(value: ownerKos),
+      ],
+      child: const MaterialApp(home: OwnerHomeScreen()),
     );
 
 void main() {
@@ -86,6 +132,65 @@ void main() {
     await t.tap(find.text('Pemilik'));
     await t.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('menampilkan daftar kos saya dan tombol Tambah Kos', (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'Kos Melati', area: 'Singaraja', harga: 750000, kamarKosong: 3),
+        _row('2', 'Kos Mawar', area: 'Denpasar', harga: 900000, kamarKosong: 0),
+      ],
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    expect(find.text('Kos Melati'), findsOneWidget);
+    expect(find.text('Singaraja\nRp 750.000/bulan'), findsOneWidget);
+    expect(find.text('Kos Mawar'), findsOneWidget);
+    expect(find.text('Denpasar\nRp 900.000/bulan'), findsOneWidget);
+    expect(find.text('Penuh'), findsOneWidget);
+    expect(find.text('Tambah Kos'), findsOneWidget);
+  });
+
+  testWidgets('menampilkan pesan kosong saat pemilik belum menambah kos',
+      (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [],
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    expect(find.text('Anda belum menambah kos'), findsOneWidget);
+    expect(find.text('Tambah Kos'), findsOneWidget);
+  });
+
+  testWidgets('menampilkan error dan Coba lagi memuat ulang daftar kos',
+      (t) async {
+    var fail = true;
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async {
+        if (fail) throw const SocketException('offline');
+        return [_row('1', 'Kos Pulih')];
+      },
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    expect(find.textContaining('internet'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Tambah Kos'), findsOneWidget);
+
+    fail = false;
+    await t.tap(find.text('Coba lagi'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Kos Pulih'), findsOneWidget);
   });
 }
 

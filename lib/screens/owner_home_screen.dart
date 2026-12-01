@@ -1,14 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/kos.dart';
 import '../providers/auth_provider.dart';
+import '../providers/kos_provider.dart' show KosStatus;
+import '../providers/owner_kos_provider.dart';
+import 'kos_list_screen.dart' show formatRupiah;
 
-class OwnerHomeScreen extends StatelessWidget {
-  const OwnerHomeScreen({super.key});
+class OwnerHomeScreen extends StatefulWidget {
+  final VoidCallback? onAddKos;
 
-  Future<void> _logout(BuildContext context) async {
+  const OwnerHomeScreen({super.key, this.onAddKos});
+
+  @override
+  State<OwnerHomeScreen> createState() => _OwnerHomeScreenState();
+}
+
+class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<OwnerKosProvider>().load();
+    });
+  }
+
+  Future<void> _logout() async {
     await context.read<AuthProvider>().logout();
-    if (context.mounted) {
+    if (mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
@@ -16,24 +35,92 @@ class OwnerHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final ownerKos = context.watch<OwnerKosProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Beranda Pemilik')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
+      appBar: AppBar(
+        title: const Text('Beranda Pemilik'),
+        actions: [
+          TextButton(
+            onPressed: auth.busy ? null : _logout,
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: widget.onAddKos ?? () {},
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Kos'),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
               auth.email ?? '-',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: auth.busy ? null : () => _logout(context),
-              child: const Text('Logout'),
+          ),
+          Expanded(child: _buildBody(ownerKos)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(OwnerKosProvider provider) {
+    switch (provider.status) {
+      case KosStatus.loading:
+        return const Center(child: CircularProgressIndicator());
+      case KosStatus.empty:
+        return const Center(child: Text('Anda belum menambah kos'));
+      case KosStatus.error:
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  provider.errorMessage ?? 'Terjadi kesalahan. Coba lagi.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: provider.load,
+                  child: const Text('Coba lagi'),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        );
+      case KosStatus.data:
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
+          itemCount: provider.items.length,
+          itemBuilder: (_, i) => _OwnerKosCard(kos: provider.items[i]),
+        );
+    }
+  }
+}
+
+class _OwnerKosCard extends StatelessWidget {
+  final Kos kos;
+
+  const _OwnerKosCard({required this.kos});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        title: Text(kos.nama),
+        subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
+        isThreeLine: true,
+        trailing: kos.penuh
+            ? Chip(
+                label: const Text('Penuh'),
+                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+              )
+            : null,
       ),
     );
   }
