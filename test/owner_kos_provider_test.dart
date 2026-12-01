@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/models/kos.dart';
 import 'package:kosfinder/providers/kos_provider.dart';
 import 'package:kosfinder/providers/owner_kos_provider.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
@@ -70,6 +72,101 @@ void main() {
     await p.load();
     expect(p.status, KosStatus.data);
     expect(p.errorMessage, isNull);
+    expect(p.items.length, 1);
+  });
+
+  test('add sukses menambah kos ke daftar dan mengubah status ke data',
+      () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [],
+      inserter: (payload) async => {
+        ...payload,
+        'id': 'k-new',
+        'owner_id': 'o1',
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    ));
+    await p.load();
+    expect(p.status, KosStatus.empty);
+
+    final ok = await p.add(const Kos(
+      id: '',
+      ownerId: '',
+      nama: 'Kos Baru',
+      area: 'Singaraja',
+      harga: 700000,
+      kamarKosong: 2,
+      kontak: '08123456789',
+      fasilitas: ['WiFi'],
+    ));
+
+    expect(ok, isTrue);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, isNull);
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+    expect(p.items.single.id, 'k-new');
+    expect(p.items.single.nama, 'Kos Baru');
+  });
+
+  test('add gagal jaringan -> submitError terisi, items tetap utuh', () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [_row('1', 'o1', 'Kos Lama')],
+      inserter: (_) async => throw const SocketException('offline'),
+    ));
+    await p.load();
+
+    final ok = await p.add(const Kos(
+      id: '',
+      ownerId: '',
+      nama: 'Kos Gagal',
+      area: 'Singaraja',
+      harga: 700000,
+      kamarKosong: 1,
+      kontak: '08123',
+    ));
+
+    expect(ok, isFalse);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, contains('internet'));
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+    expect(p.items.single.nama, 'Kos Lama');
+  });
+
+  test('add mencegah pengiriman ganda saat proses masih berjalan', () async {
+    final completer = Completer<Map<String, dynamic>>();
+    var insertCalls = 0;
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [],
+      inserter: (payload) {
+        insertCalls++;
+        return completer.future;
+      },
+    ));
+
+    const kos = Kos(
+      id: '',
+      ownerId: '',
+      nama: 'Kos Ganda',
+      area: 'Singaraja',
+      harga: 650000,
+      kamarKosong: 2,
+      kontak: '08123',
+    );
+
+    final first = p.add(kos);
+    expect(p.submitting, isTrue);
+    final second = await p.add(kos);
+    expect(second, isFalse);
+    expect(insertCalls, 1);
+
+    completer.complete(_row('k1', 'o1', 'Kos Ganda'));
+    expect(await first, isTrue);
+    expect(p.submitting, isFalse);
     expect(p.items.length, 1);
   });
 }

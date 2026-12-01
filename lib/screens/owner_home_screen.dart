@@ -5,6 +5,7 @@ import '../models/kos.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kos_provider.dart' show KosStatus;
 import '../providers/owner_kos_provider.dart';
+import 'kos_form_screen.dart';
 import 'kos_list_screen.dart' show formatRupiah;
 
 class OwnerHomeScreen extends StatefulWidget {
@@ -32,6 +33,12 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     }
   }
 
+  Future<void> _openAddKos() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const KosFormScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -47,7 +54,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: widget.onAddKos ?? () {},
+        onPressed: widget.onAddKos ?? _openAddKos,
         icon: const Icon(Icons.add),
         label: const Text('Tambah Kos'),
       ),

@@ -46,6 +46,9 @@ class _KosListScreenState extends State<KosListScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const OwnerHomeScreen()),
     );
+    if (mounted) {
+      context.read<KosProvider>().load();
+    }
   }
 
   @override

@@ -12,10 +12,14 @@ class OwnerKosProvider extends ChangeNotifier {
   KosStatus _status = KosStatus.loading;
   List<Kos> _items = const [];
   String? _errorMessage;
+  bool _submitting = false;
+  String? _submitError;
 
   KosStatus get status => _status;
   List<Kos> get items => _items;
   String? get errorMessage => _errorMessage;
+  bool get submitting => _submitting;
+  String? get submitError => _submitError;
 
   /// Memuat daftar kos milik pemilik yang sedang login. Juga dipakai untuk "Coba lagi".
   Future<void> load({String? ownerId}) async {
@@ -35,6 +39,32 @@ class OwnerKosProvider extends ChangeNotifier {
       _status = KosStatus.error;
     }
     notifyListeners();
+  }
+
+  /// Menambah kos baru milik pemilik. Mengembalikan true bila berhasil.
+  Future<bool> add(Kos kos) async {
+    if (_submitting) return false;
+    _submitting = true;
+    _submitError = null;
+    notifyListeners();
+    try {
+      final created = await _repository.insert(kos);
+      _items = [created, ..._items];
+      _status = KosStatus.data;
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } on AppException catch (e) {
+      _submitError = e.message;
+      _submitting = false;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _submitError = 'Terjadi kesalahan. Coba lagi.';
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
   }
 }
 
