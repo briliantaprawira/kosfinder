@@ -5,6 +5,7 @@ import '../models/kos.dart';
 import '../models/kos_filter.dart';
 import '../providers/auth_provider.dart';
 import '../providers/kos_provider.dart';
+import 'about_screen.dart';
 import 'filter_sheet.dart';
 import 'kos_detail_screen.dart';
 import 'login_screen.dart';
@@ -68,6 +69,13 @@ class _KosListScreenState extends State<KosListScreen> {
                 ? Icons.filter_list
                 : Icons.filter_list_alt),
             onPressed: () => showFilterSheet(context),
+          ),
+          IconButton(
+            tooltip: 'Tentang',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            ),
           ),
         ],
       ),
