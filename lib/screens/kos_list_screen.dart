@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/kos.dart';
 import '../providers/kos_provider.dart';
+import 'filter_sheet.dart';
 
 class KosListScreen extends StatefulWidget {
   const KosListScreen({super.key});
@@ -32,7 +33,18 @@ class _KosListScreenState extends State<KosListScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<KosProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('KosFinder')),
+      appBar: AppBar(
+        title: const Text('KosFinder'),
+        actions: [
+          IconButton(
+            tooltip: 'Filter',
+            icon: Icon(provider.filter.isEmpty
+                ? Icons.filter_list
+                : Icons.filter_list_alt),
+            onPressed: () => showFilterSheet(context),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

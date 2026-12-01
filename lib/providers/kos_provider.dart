@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/kos.dart';
+import '../models/kos_filter.dart';
 import '../repositories/kos_repository.dart';
 
 enum KosStatus { loading, data, empty, error }
@@ -27,13 +28,23 @@ class KosProvider extends ChangeNotifier {
     return load();
   }
 
+  KosFilter _filter = KosFilter.empty;
+  KosFilter get filter => _filter;
+
+  /// Mengatur filter lalu memuat ulang. Filter tidak valid tidak dijalankan.
+  Future<void> setFilter(KosFilter filter) {
+    if (!filter.valid) return Future.value();
+    _filter = filter;
+    return load();
+  }
+
   /// Memuat daftar kos. Juga dipakai untuk "Coba lagi".
   Future<void> load() async {
     _status = KosStatus.loading;
     _errorMessage = null;
     notifyListeners();
     try {
-      _items = await _repository.fetchAll(area: _area);
+      _items = await _repository.fetchAll(area: _area, filter: _filter);
       _status = _items.isEmpty ? KosStatus.empty : KosStatus.data;
     } on AppException catch (e) {
       _items = const [];

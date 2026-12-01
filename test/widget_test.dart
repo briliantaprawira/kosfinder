@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/models/kos_filter.dart';
 import 'package:kosfinder/providers/kos_provider.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
 import 'package:kosfinder/screens/kos_list_screen.dart';
@@ -109,5 +110,43 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Kos tidak ditemukan'), findsOneWidget);
+  });
+
+  testWidgets('filter: validasi min>maks tidak menjalankan filter, Terapkan memanggil provider',
+      (tester) async {
+    final filters = <KosFilter>[];
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => KosProvider(KosRepository(
+        fetcher: ({areaPattern}) async => [_row('Kos A', 1), _row('Kos B', 1)],
+        filteredFetcher: ({areaPattern, required filter}) async {
+          filters.add(filter);
+          return [_row('Kos A', 1)];
+        },
+      )),
+      child: const MaterialApp(home: KosListScreen()),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNWidgets(4));
+
+    await tester.enterText(find.widgetWithText(TextField, 'Harga minimum'), '2000000');
+    await tester.enterText(find.widgetWithText(TextField, 'Harga maksimum'), '1000000');
+    await tester.tap(find.text('Terapkan'));
+    await tester.pump();
+    expect(find.textContaining('tidak boleh melebihi'), findsOneWidget);
+    expect(filters, isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Harga minimum'), '500000');
+    await tester.tap(find.text('WiFi'));
+    await tester.tap(find.text('AC'));
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(filters.single.minHarga, 500000);
+    expect(filters.single.maxHarga, 1000000);
+    expect(filters.single.fasilitas, ['WiFi', 'AC']);
+    expect(find.text('Kos B'), findsNothing);
   });
 }
