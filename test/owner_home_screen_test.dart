@@ -303,6 +303,87 @@ void main() {
     expect(find.byType(OwnerHomeScreen), findsOneWidget);
     expect(find.text('Penuh'), findsOneWidget);
   });
+
+  testWidgets('batal pada dialog konfirmasi hapus tidak menghapus kos',
+      (t) async {
+    var deleteCalls = 0;
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'Kos Melati', ownerId: 'owner-1'),
+      ],
+      deleter: (_) async => deleteCalls++,
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Hapus'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Batal'), findsOneWidget);
+
+    await t.tap(find.text('Batal'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(deleteCalls, 0);
+    expect(find.text('Kos Melati'), findsOneWidget);
+  });
+
+  testWidgets('konfirmasi hapus menghapus kos dari daftar pemilik', (t) async {
+    String? deletedId;
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'Kos Melati', ownerId: 'owner-1'),
+        _row('2', 'Kos Mawar', ownerId: 'owner-1'),
+      ],
+      deleter: (id) async => deletedId = id,
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    final melatiCard =
+        find.ancestor(of: find.text('Kos Melati'), matching: find.byType(Card));
+    await t.tap(find.descendant(of: melatiCard, matching: find.text('Hapus')));
+    await t.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await t.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('Hapus')));
+    await t.pumpAndSettle();
+
+    expect(deletedId, '1');
+    expect(find.text('Kos Melati'), findsNothing);
+    expect(find.text('Kos Mawar'), findsOneWidget);
+  });
+
+  testWidgets('gagal menghapus menampilkan pesan error dan kos tetap ada',
+      (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'Kos Melati', ownerId: 'owner-1'),
+      ],
+      deleter: (_) async => throw const SocketException('offline'),
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Hapus'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('Hapus')));
+    await t.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('internet'), findsOneWidget);
+    expect(find.text('Kos Melati'), findsOneWidget);
+  });
 }
 
 class _MixedOwnerKosProvider extends OwnerKosProvider {

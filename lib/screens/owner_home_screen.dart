@@ -46,6 +46,44 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     );
   }
 
+  Future<void> _confirmDeleteKos(Kos kos) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Kos'),
+        content: Text(
+          'Yakin ingin menghapus "${kos.nama}"? Data yang dihapus tidak dapat dikembalikan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final ownerKos = context.read<OwnerKosProvider>();
+    final ok = await ownerKos.delete(kos.id);
+    if (!mounted || ok) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ownerKos.submitError ?? 'Terjadi kesalahan. Coba lagi.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -118,9 +156,15 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
               kos: kos,
               canManage: canManage,
               onEdit: canManage ? () => _openEditKos(kos) : null,
-              onDelete: canManage && widget.onDeleteKos != null
-                  ? () => widget.onDeleteKos!(kos)
-                  : null,
+              onDelete: !canManage || provider.submitting
+                  ? null
+                  : () {
+                      if (widget.onDeleteKos != null) {
+                        widget.onDeleteKos!(kos);
+                      } else {
+                        _confirmDeleteKos(kos);
+                      }
+                    },
             );
           },
         );
