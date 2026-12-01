@@ -66,19 +66,26 @@ class KosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _loadSeq = 0;
+
   /// Memuat daftar kos. Juga dipakai untuk "Coba lagi".
   Future<void> load() async {
+    final seq = ++_loadSeq;
     _status = KosStatus.loading;
     _errorMessage = null;
     notifyListeners();
     try {
-      _items = await _repository.fetchAll(area: _area, filter: _filter);
+      final items = await _repository.fetchAll(area: _area, filter: _filter);
+      if (seq != _loadSeq) return;
+      _items = items;
       _status = _items.isEmpty ? KosStatus.empty : KosStatus.data;
     } on AppException catch (e) {
+      if (seq != _loadSeq) return;
       _items = const [];
       _errorMessage = e.message;
       _status = KosStatus.error;
     } catch (_) {
+      if (seq != _loadSeq) return;
       _items = const [];
       _errorMessage = 'Terjadi kesalahan. Coba lagi.';
       _status = KosStatus.error;

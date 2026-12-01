@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,31 @@ void main() {
     expect(p.status, KosStatus.data);
     expect(p.errorMessage, isNull);
     expect(states, contains(KosStatus.loading));
+  });
+
+  test('pencarian cepat: respons lama tidak menimpa hasil terbaru', () async {
+    final first = Completer<List<Map<String, dynamic>>>();
+    final second = Completer<List<Map<String, dynamic>>>();
+    var call = 0;
+    final p = KosProvider(KosRepository(fetcher: ({areaPattern}) {
+      call++;
+      return call == 1 ? first.future : second.future;
+    }));
+
+    final f1 = p.setArea('s');
+    final f2 = p.setArea('singaraja');
+
+    second.complete([
+      {..._row(), 'id': '2', 'nama': 'Kos Baru'}
+    ]);
+    await f2;
+    expect(p.items.single.nama, 'Kos Baru');
+
+    first.complete([
+      {..._row(), 'id': '1', 'nama': 'Kos Lama'}
+    ]);
+    await f1;
+    expect(p.items.single.nama, 'Kos Baru');
   });
 }
 

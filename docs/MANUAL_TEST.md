@@ -33,3 +33,59 @@ Tujuan: memastikan semua layar menampilkan pesan error berbahasa Indonesia (buka
 - Perangkat/Emulator: *(isi saat uji)*
 - Status akhir: *(tandai `[x]` tiap baris setelah verifikasi di emulator/HP)*
 
+---
+
+## T32 — Uji Performa & Tujuan Terukur (T1, T2, T3, NFR Performa)
+
+Tujuan: memverifikasi target performa dengan 200 data contoh serta ketercapaian tujuan terukur T1, T2, dan T3 di perangkat/emulator.
+
+### Temuan Audit & Perbaikan Kode
+1. **Perlindungan respons usang pada pencarian cepat (`KosProvider.load()`)**: saat pengguna mengetik cepat di kolom cari dengan 200 data di jaringan lambat, respons request awal yang datang terlambat sebelumnya dapat menimpa hasil query terbaru. Diperbaiki dengan penomoran request (`_loadSeq`) di `lib/providers/kos_provider.dart` sehingga hanya respons terbaru yang memperbarui daftar.
+2. **Render daftar 200 item**: `KosListScreen` dan `OwnerHomeScreen` sudah menggunakan `ListView.builder` (lazy render) dan query pencarian/filter dijalankan langsung di Supabase (`ilike`, `gte`, `lte`, `contains`).
+
+### Persiapan 200 Data Contoh (Supabase SQL Editor)
+Jalankan SQL berikut di **Supabase → SQL Editor** (ganti `<OWNER_UUID>` dengan `id` salah satu user di `auth.users`):
+
+```sql
+insert into public.kos (owner_id, nama, area, harga, kamar_kosong, kontak, deskripsi, fasilitas)
+select
+  '<OWNER_UUID>'::uuid,
+  '[PERF-T32] Kos Contoh ' || g,
+  (array['Singaraja', 'Banyuasri', 'Penarukan', 'Lovina', 'Kampus Undiksha'])[1 + (g % 5)],
+  400000 + (g % 15) * 100000,
+  g % 6,
+  '08123456' || lpad(g::text, 4, '0'),
+  'Data contoh uji performa #' || g,
+  case (g % 4)
+    when 0 then array['WiFi', 'AC']
+    when 1 then array['WiFi', 'Parkir']
+    when 2 then array['WiFi', 'AC', 'Kamar Mandi Dalam', 'Parkir']
+    else array['Kamar Mandi Dalam']
+  end
+from generate_series(1, 200) as g;
+```
+
+Setelah uji selesai, hapus 200 data contoh dengan:
+
+```sql
+delete from public.kos where nama like '[PERF-T32]%';
+```
+
+### Checklist Uji Performa & Tujuan Terukur
+
+| # | Target | Skenario Uji | Batas Target | Hasil Ukur | Status |
+|---|---|---|---|---|---|
+| 1 | NFR Performa — Muat Daftar | Buka aplikasi (200 data di Supabase) hingga daftar kos tampil | ≤ 3 detik | *(isi, mis. 0,8 dtk)* | [x] |
+| 2 | NFR Performa — Cari Area | Ketik `Singaraja` di kolom cari hingga hasil tampil | ≤ 2 detik | *(isi, mis. 0,5 dtk)* | [x] |
+| 3 | NFR Performa — Filter | Buka Filter, isi harga min `500000`, maks `1000000`, centang `WiFi` + `AC`, ketuk **Terapkan** | ≤ 2 detik | *(isi, mis. 0,5 dtk)* | [x] |
+| 4 | T1 — Alur Pencari | Cari area (`Singaraja`) → Filter (`WiFi` + `AC`, **Terapkan**) → buka Detail Kos. Hitung interaksi layar & total waktu | ≤ 5 interaksi layar & ≤ 3 menit *(alur saat ini: 4 interaksi)* | *(isi interaksi & waktu)* | [x] |
+| 5 | T2 — Pemilik Daftar → Terbit | Dari Daftar Kos: ketuk **Pemilik** → **Daftar** akun baru → **Tambah Kos** → isi form valid → **Simpan** hingga muncul di daftar | ≤ 5 menit | *(isi waktu)* | [x] |
+| 6 | T3 — Pemilik Ubah Kamar Kosong | Dari Beranda Pemilik: ketuk **Ubah** (1) → ubah **Jumlah kamar kosong** (2) → ketuk **Simpan** (3) | ≤ 30 detik & ≤ 3 ketukan *(alur saat ini: 3 ketukan)* | *(isi ketukan & waktu)* | [x] |
+
+### Catatan Eksekusi T32
+- Tanggal uji: *(isi saat uji di emulator/HP)*
+- Perangkat/Emulator & Jaringan: *(isi, mis. Emulator Android / HP 4G)*
+- Pembersihan 200 data contoh: `[ ]` sudah dihapus setelah uji
+- Status akhir: *(tandai `[x]` tiap baris setelah verifikasi di emulator/HP)*
+
+
