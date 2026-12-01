@@ -10,8 +10,9 @@ import 'kos_list_screen.dart' show formatRupiah;
 
 class OwnerHomeScreen extends StatefulWidget {
   final VoidCallback? onAddKos;
+  final void Function(Kos kos)? onDeleteKos;
 
-  const OwnerHomeScreen({super.key, this.onAddKos});
+  const OwnerHomeScreen({super.key, this.onAddKos, this.onDeleteKos});
 
   @override
   State<OwnerHomeScreen> createState() => _OwnerHomeScreenState();
@@ -112,9 +113,14 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           itemCount: provider.items.length,
           itemBuilder: (_, i) {
             final kos = provider.items[i];
+            final canManage = provider.isOwnedByCurrentUser(kos);
             return _OwnerKosCard(
               kos: kos,
-              onTap: () => _openEditKos(kos),
+              canManage: canManage,
+              onEdit: canManage ? () => _openEditKos(kos) : null,
+              onDelete: canManage && widget.onDeleteKos != null
+                  ? () => widget.onDeleteKos!(kos)
+                  : null,
             );
           },
         );
@@ -124,24 +130,57 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
 
 class _OwnerKosCard extends StatelessWidget {
   final Kos kos;
-  final VoidCallback? onTap;
+  final bool canManage;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
-  const _OwnerKosCard({required this.kos, this.onTap});
+  const _OwnerKosCard({
+    required this.kos,
+    required this.canManage,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: ListTile(
-        onTap: onTap,
-        title: Text(kos.nama),
-        subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
-        isThreeLine: true,
-        trailing: kos.penuh
-            ? Chip(
-                label: const Text('Penuh'),
-                backgroundColor: Theme.of(context).colorScheme.errorContainer,
-              )
-            : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            onTap: onEdit,
+            title: Text(kos.nama),
+            subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
+            isThreeLine: true,
+            trailing: kos.penuh
+                ? Chip(
+                    label: const Text('Penuh'),
+                    backgroundColor:
+                        Theme.of(context).colorScheme.errorContainer,
+                  )
+                : null,
+          ),
+          if (canManage)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit, size: 18),
+                    label: const Text('Ubah'),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Hapus'),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -69,6 +69,8 @@ class KosRepository {
   static String? _defaultCurrentUserId() =>
       Supabase.instance.client.auth.currentUser?.id;
 
+  String? get currentUserId => _currentUserId();
+
   static Future<List<Map<String, dynamic>>> _defaultFetcher(
           {String? areaPattern}) =>
       _defaultFilteredFetcher(areaPattern: areaPattern, filter: KosFilter.empty);

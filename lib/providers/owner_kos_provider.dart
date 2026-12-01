@@ -14,12 +14,19 @@ class OwnerKosProvider extends ChangeNotifier {
   String? _errorMessage;
   bool _submitting = false;
   String? _submitError;
+  String? _currentOwnerId;
 
   KosStatus get status => _status;
   List<Kos> get items => _items;
   String? get errorMessage => _errorMessage;
   bool get submitting => _submitting;
   String? get submitError => _submitError;
+  String? get currentOwnerId => _currentOwnerId ?? _repository.currentUserId;
+
+  bool isOwnedByCurrentUser(Kos kos) {
+    final uid = currentOwnerId?.trim() ?? '';
+    return uid.isNotEmpty && kos.ownerId == uid;
+  }
 
   /// Memuat daftar kos milik pemilik yang sedang login. Juga dipakai untuk "Coba lagi".
   Future<void> load({String? ownerId}) async {
@@ -27,6 +34,7 @@ class OwnerKosProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
+      _currentOwnerId = (ownerId ?? _repository.currentUserId)?.trim();
       _items = await _repository.fetchByOwner(ownerId: ownerId);
       _status = _items.isEmpty ? KosStatus.empty : KosStatus.data;
     } on AppException catch (e) {

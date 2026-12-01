@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kosfinder/models/kos.dart';
 import 'package:kosfinder/providers/auth_provider.dart';
 import 'package:kosfinder/providers/kos_provider.dart';
 import 'package:kosfinder/providers/owner_kos_provider.dart';
 import 'package:kosfinder/repositories/auth_repository.dart';
 import 'package:kosfinder/repositories/kos_repository.dart';
+import 'package:kosfinder/screens/kos_detail_screen.dart';
+import 'package:kosfinder/screens/kos_form_screen.dart';
 import 'package:kosfinder/screens/kos_list_screen.dart';
 import 'package:kosfinder/screens/login_screen.dart';
 import 'package:kosfinder/screens/owner_home_screen.dart';
@@ -192,5 +195,136 @@ void main() {
 
     expect(find.text('Kos Pulih'), findsOneWidget);
   });
+
+  testWidgets('tombol Ubah dan Hapus hanya tampil untuk kos milik sendiri',
+      (t) async {
+    final ownerKos = _MixedOwnerKosProvider(
+      ownerId: 'owner-1',
+      presetItems: [
+        Kos.fromJson(_row('1', 'Kos Milik Saya', ownerId: 'owner-1')),
+        Kos.fromJson(_row('2', 'Kos Pemilik Lain', ownerId: 'owner-2')),
+      ],
+    );
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    final ownCard =
+        find.ancestor(of: find.text('Kos Milik Saya'), matching: find.byType(Card));
+    final otherCard = find.ancestor(
+        of: find.text('Kos Pemilik Lain'), matching: find.byType(Card));
+
+    expect(find.descendant(of: ownCard, matching: find.text('Ubah')),
+        findsOneWidget);
+    expect(find.descendant(of: ownCard, matching: find.text('Hapus')),
+        findsOneWidget);
+    expect(find.descendant(of: otherCard, matching: find.text('Ubah')),
+        findsNothing);
+    expect(find.descendant(of: otherCard, matching: find.text('Hapus')),
+        findsNothing);
+  });
+
+  testWidgets(
+      'tombol Ubah dan Hapus tidak tampil di daftar publik maupun detail kos meski sudah login',
+      (t) async {
+    final gw = _FakeGateway(initialEmail: 'owner@kos.id');
+    final publicRow = _row('99', 'Kos Orang Lain', ownerId: 'owner-2');
+    await t.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => KosProvider(
+            KosRepository(
+              fetcher: ({areaPattern}) async => [publicRow],
+              byIdFetcher: (_) async => publicRow,
+            ),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(AuthRepository(gateway: gw)),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => OwnerKosProvider(
+            KosRepository(
+              currentUserId: () => 'owner-1',
+              byOwnerFetcher: (_) async => [],
+            ),
+          ),
+        ),
+      ],
+      child: const MaterialApp(home: KosListScreen()),
+    ));
+    await t.pumpAndSettle();
+
+    expect(find.text('Kos Orang Lain'), findsOneWidget);
+    expect(find.text('Ubah'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
+
+    await t.tap(find.text('Kos Orang Lain'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(KosDetailScreen), findsOneWidget);
+    expect(find.text('Ubah'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
+  });
+
+  testWidgets(
+      'ubah kamar kosong dari Beranda Pemilik lewat tombol Ubah selesai <= 3 ketukan',
+      (t) async {
+    final ownerKos = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'owner-1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'Kos Melati', ownerId: 'owner-1', kamarKosong: 2),
+      ],
+      updater: (id, payload) async => {
+        ...payload,
+        'id': id,
+        'owner_id': 'owner-1',
+        'created_at': null,
+      },
+    ));
+
+    await t.pumpWidget(_ownerScreen(ownerKos));
+    await t.pumpAndSettle();
+
+    // Ketukan 1: ketuk tombol Ubah pada kartu kos
+    await t.tap(find.text('Ubah'));
+    await t.pumpAndSettle();
+    expect(find.byType(KosFormScreen), findsOneWidget);
+
+    // Ketukan 2: fokus & ubah kolom Jumlah Kamar Kosong
+    await t.enterText(
+        find.widgetWithText(TextFormField, 'Jumlah Kamar Kosong'), '0');
+
+    // Ketukan 3: ketuk Simpan
+    await t.ensureVisible(find.text('Simpan'));
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(OwnerHomeScreen), findsOneWidget);
+    expect(find.text('Penuh'), findsOneWidget);
+  });
+}
+
+class _MixedOwnerKosProvider extends OwnerKosProvider {
+  final String _ownerId;
+  final List<Kos> _presetItems;
+
+  _MixedOwnerKosProvider({
+    required String ownerId,
+    required this._presetItems,
+  })  : _ownerId = ownerId,
+        super(KosRepository(currentUserId: () => ownerId));
+
+  @override
+  KosStatus get status => KosStatus.data;
+
+  @override
+  List<Kos> get items => _presetItems;
+
+  @override
+  String? get currentOwnerId => _ownerId;
+
+  @override
+  Future<void> load({String? ownerId}) async {}
 }
 
