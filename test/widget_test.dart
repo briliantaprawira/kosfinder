@@ -1,10 +1,76 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kosfinder/main.dart';
+import 'package:kosfinder/providers/kos_provider.dart';
+import 'package:kosfinder/repositories/kos_repository.dart';
+import 'package:kosfinder/screens/kos_list_screen.dart';
+import 'package:provider/provider.dart';
+
+Map<String, dynamic> _row(String nama, int kamar) => {
+      'id': nama,
+      'owner_id': 'o1',
+      'nama': nama,
+      'area': 'Singaraja',
+      'harga': 1500000,
+      'kamar_kosong': kamar,
+      'kontak': '0812',
+      'deskripsi': null,
+      'fasilitas': ['WiFi'],
+      'created_at': null,
+    };
+
+Widget _app(KosFetcher fetcher) => ChangeNotifierProvider(
+      create: (_) => KosProvider(KosRepository(fetcher: fetcher)),
+      child: const MaterialApp(home: KosListScreen()),
+    );
 
 void main() {
-  testWidgets('menampilkan layar placeholder KosFinder', (tester) async {
-    await tester.pumpWidget(const KosFinderApp());
+  testWidgets('loading menampilkan indikator', (tester) async {
+    final c = Completer<List<Map<String, dynamic>>>();
+    await tester.pumpWidget(_app(() => c.future));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    c.complete([]);
+    await tester.pump();
+  });
 
-    expect(find.text('KosFinder'), findsWidgets);
+  testWidgets('data: kartu nama, area, harga/bulan, label Penuh',
+      (tester) async {
+    await tester.pumpWidget(
+        _app(() async => [_row('Kos A', 2), _row('Kos B', 0)]));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos A'), findsOneWidget);
+    expect(find.textContaining('Singaraja'), findsNWidgets(2));
+    expect(find.textContaining('Rp 1.500.000/bulan'), findsNWidgets(2));
+    expect(find.text('Penuh'), findsOneWidget);
+  });
+
+  testWidgets('kosong menampilkan "Belum ada kos"', (tester) async {
+    await tester.pumpWidget(_app(() async => []));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Belum ada kos'), findsOneWidget);
+  });
+
+  testWidgets('error menampilkan pesan dan Coba lagi memuat ulang',
+      (tester) async {
+    var fail = true;
+    await tester.pumpWidget(_app(() async {
+      if (fail) throw const SocketException('x');
+      return [_row('Kos A', 1)];
+    }));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('internet'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos A'), findsOneWidget);
   });
 }

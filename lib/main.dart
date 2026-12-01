@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'providers/kos_provider.dart';
+import 'repositories/kos_repository.dart';
+import 'screens/kos_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,7 +13,12 @@ Future<void> main() async {
     url: Config.supabaseUrl,
     publishableKey: Config.supabaseAnonKey,
   );
-  runApp(const KosFinderApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => KosProvider(KosRepository()),
+      child: const KosFinderApp(),
+    ),
+  );
 }
 
 class KosFinderApp extends StatelessWidget {
@@ -22,19 +31,7 @@ class KosFinderApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
-      home: const PlaceholderScreen(),
-    );
-  }
-}
-
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('KosFinder')),
-      body: const Center(child: Text('KosFinder')),
+      home: const KosListScreen(),
     );
   }
 }

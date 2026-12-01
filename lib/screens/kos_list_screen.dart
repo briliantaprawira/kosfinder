@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/kos.dart';
+import '../providers/kos_provider.dart';
+
+class KosListScreen extends StatefulWidget {
+  const KosListScreen({super.key});
+
+  @override
+  State<KosListScreen> createState() => _KosListScreenState();
+}
+
+class _KosListScreenState extends State<KosListScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<KosProvider>().load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<KosProvider>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('KosFinder')),
+      body: _buildBody(provider),
+    );
+  }
+
+  Widget _buildBody(KosProvider provider) {
+    switch (provider.status) {
+      case KosStatus.loading:
+        return const Center(child: CircularProgressIndicator());
+      case KosStatus.empty:
+        return const Center(child: Text('Belum ada kos'));
+      case KosStatus.error:
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(provider.errorMessage ?? 'Terjadi kesalahan. Coba lagi.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: provider.load,
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+          ),
+        );
+      case KosStatus.data:
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: provider.items.length,
+          itemBuilder: (_, i) => _KosCard(kos: provider.items[i]),
+        );
+    }
+  }
+}
+
+String formatRupiah(int value) {
+  final s = value.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+    buf.write(s[i]);
+  }
+  return 'Rp $buf';
+}
+
+class _KosCard extends StatelessWidget {
+  final Kos kos;
+  const _KosCard({required this.kos});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        title: Text(kos.nama),
+        subtitle: Text('${kos.area}\n${formatRupiah(kos.harga)}/bulan'),
+        isThreeLine: true,
+        trailing: kos.penuh
+            ? Chip(
+                label: const Text('Penuh'),
+                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+              )
+            : null,
+      ),
+    );
+  }
+}
+
