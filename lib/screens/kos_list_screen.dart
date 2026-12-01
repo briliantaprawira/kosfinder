@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/kos.dart';
+import '../models/kos_filter.dart';
 import '../providers/kos_provider.dart';
 import 'filter_sheet.dart';
 
@@ -71,10 +72,25 @@ class _KosListScreenState extends State<KosListScreen> {
       case KosStatus.loading:
         return const Center(child: CircularProgressIndicator());
       case KosStatus.empty:
+        final searching = provider.area.trim().isNotEmpty;
+        final filtering = !provider.filter.isEmpty;
+        if (!searching && !filtering) {
+          return const Center(child: Text('Belum ada kos'));
+        }
         return Center(
-          child: Text(provider.area.trim().isEmpty
-              ? 'Belum ada kos'
-              : 'Kos tidak ditemukan'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Kos tidak ditemukan'),
+              if (filtering) ...[
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => provider.setFilter(KosFilter.empty),
+                  child: const Text('Reset filter'),
+                ),
+              ],
+            ],
+          ),
         );
       case KosStatus.error:
         return Center(

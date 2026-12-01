@@ -149,4 +149,37 @@ void main() {
     expect(filters.single.fasilitas, ['WiFi', 'AC']);
     expect(find.text('Kos B'), findsNothing);
   });
+
+  testWidgets('filter + cari kosong: tombol Reset filter memuat ulang semua',
+      (tester) async {
+    final areas = <String?>[];
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => KosProvider(KosRepository(
+        fetcher: ({areaPattern}) async {
+          areas.add(areaPattern);
+          return [_row('Kos A', 1), _row('Kos B', 1)];
+        },
+        filteredFetcher: ({areaPattern, required filter}) async => [],
+      )),
+      child: const MaterialApp(home: KosListScreen()),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kos B'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WiFi'));
+    await tester.tap(find.text('Terapkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kos tidak ditemukan'), findsOneWidget);
+    expect(find.text('Reset filter'), findsOneWidget);
+
+    await tester.tap(find.text('Reset filter'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Reset filter'), findsNothing);
+    expect(find.text('Kos A'), findsOneWidget);
+    expect(find.text('Kos B'), findsOneWidget);
+  });
 }
