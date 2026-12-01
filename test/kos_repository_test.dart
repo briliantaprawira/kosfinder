@@ -217,6 +217,118 @@ void main() {
           (e) => e.message, 'message', contains('Terjadi kesalahan pada server'))),
     );
   });
+
+  test('update sukses mengirim id dan payload tanpa owner_id, id, atau created_at',
+      () async {
+    String? sentId;
+    Map<String, dynamic>? sentPayload;
+    final repo = KosRepository(
+      updater: (id, payload) async {
+        sentId = id;
+        sentPayload = payload;
+        return {
+          'id': id,
+          'owner_id': 'o1',
+          ...payload,
+          'created_at': '2026-12-02T00:00:00Z',
+        };
+      },
+    );
+
+    const input = Kos(
+      id: 'k-1',
+      ownerId: 'ignored-owner',
+      nama: '  Kos Melati Baru  ',
+      area: ' Singaraja ',
+      harga: 850000,
+      kamarKosong: 0,
+      kontak: ' 08123456789 ',
+      deskripsi: '   ',
+      fasilitas: ['WiFi', 'AC'],
+    );
+
+    final updated = await repo.update(input);
+
+    expect(sentId, 'k-1');
+    expect(sentPayload, isNotNull);
+    expect(sentPayload!.containsKey('owner_id'), isFalse);
+    expect(sentPayload!.containsKey('id'), isFalse);
+    expect(sentPayload!.containsKey('created_at'), isFalse);
+    expect(sentPayload!['nama'], 'Kos Melati Baru');
+    expect(sentPayload!['area'], 'Singaraja');
+    expect(sentPayload!['harga'], 850000);
+    expect(sentPayload!['kamar_kosong'], 0);
+    expect(sentPayload!['kontak'], '08123456789');
+    expect(sentPayload!['deskripsi'], isNull);
+    expect(sentPayload!['fasilitas'], ['WiFi', 'AC']);
+
+    expect(updated.id, 'k-1');
+    expect(updated.ownerId, 'o1');
+    expect(updated.nama, 'Kos Melati Baru');
+    expect(updated.penuh, isTrue);
+  });
+
+  test('update dengan id kosong -> AppException', () async {
+    final repo = KosRepository(
+      updater: (id, payload) async => {...payload, 'id': id, 'owner_id': 'o1'},
+    );
+    const input = Kos(
+      id: '   ',
+      ownerId: 'o1',
+      nama: 'Kos A',
+      area: 'Singaraja',
+      harga: 500000,
+      kamarKosong: 1,
+      kontak: '0812',
+    );
+    expect(
+      repo.update(input),
+      throwsA(isA<AppException>().having(
+          (e) => e.message, 'message', contains('ID kos tidak valid'))),
+    );
+  });
+
+  test('update error jaringan -> AppException Indonesia', () async {
+    final repo = KosRepository(
+      updater: (_, _) async => throw const SocketException('offline'),
+    );
+    const input = Kos(
+      id: 'k-1',
+      ownerId: 'o1',
+      nama: 'Kos A',
+      area: 'Singaraja',
+      harga: 500000,
+      kamarKosong: 1,
+      kontak: '0812',
+    );
+    expect(
+      repo.update(input),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Tidak dapat terhubung'))),
+    );
+  });
+
+  test('update error server (PostgrestException) -> AppException Indonesia',
+      () async {
+    final repo = KosRepository(
+      updater: (_, _) async =>
+          throw const PostgrestException(message: 'permission denied'),
+    );
+    const input = Kos(
+      id: 'k-1',
+      ownerId: 'o1',
+      nama: 'Kos A',
+      area: 'Singaraja',
+      harga: 500000,
+      kamarKosong: 1,
+      kontak: '0812',
+    );
+    expect(
+      repo.update(input),
+      throwsA(isA<AppException>().having((e) => e.message, 'message',
+          contains('Terjadi kesalahan pada server'))),
+    );
+  });
 }
 
 

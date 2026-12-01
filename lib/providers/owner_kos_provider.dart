@@ -66,5 +66,33 @@ class OwnerKosProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Memperbarui data kos milik pemilik. Mengembalikan true bila berhasil.
+  /// Data lama tetap utuh bila gagal.
+  Future<bool> update(Kos kos) async {
+    if (_submitting) return false;
+    _submitting = true;
+    _submitError = null;
+    notifyListeners();
+    try {
+      final updated = await _repository.update(kos);
+      _items = _items
+          .map((item) => item.id == updated.id ? updated : item)
+          .toList();
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } on AppException catch (e) {
+      _submitError = e.message;
+      _submitting = false;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _submitError = 'Terjadi kesalahan. Coba lagi.';
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
 }
 

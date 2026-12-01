@@ -169,5 +169,111 @@ void main() {
     expect(p.submitting, isFalse);
     expect(p.items.length, 1);
   });
+
+  test('update sukses memperbarui item yang sesuai di daftar', () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'o1', 'Kos Pertama'),
+        _row('2', 'o1', 'Kos Kedua'),
+      ],
+      updater: (id, payload) async => {
+        ...payload,
+        'id': id,
+        'owner_id': 'o1',
+        'created_at': null,
+      },
+    ));
+    await p.load();
+
+    final ok = await p.update(const Kos(
+      id: '1',
+      ownerId: 'o1',
+      nama: 'Kos Pertama Diubah',
+      area: 'Singaraja',
+      harga: 900000,
+      kamarKosong: 0,
+      kontak: '08199',
+      fasilitas: ['WiFi', 'AC'],
+    ));
+
+    expect(ok, isTrue);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, isNull);
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 2);
+    expect(p.items[0].id, '1');
+    expect(p.items[0].nama, 'Kos Pertama Diubah');
+    expect(p.items[0].harga, 900000);
+    expect(p.items[0].penuh, isTrue);
+    expect(p.items[1].id, '2');
+    expect(p.items[1].nama, 'Kos Kedua');
+  });
+
+  test('update gagal jaringan -> submitError terisi, data lama tetap utuh',
+      () async {
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [
+        _row('1', 'o1', 'Kos Lama'),
+      ],
+      updater: (_, _) async => throw const SocketException('offline'),
+    ));
+    await p.load();
+
+    final ok = await p.update(const Kos(
+      id: '1',
+      ownerId: 'o1',
+      nama: 'Kos Gagal Diubah',
+      area: 'Denpasar',
+      harga: 999000,
+      kamarKosong: 0,
+      kontak: '08999',
+    ));
+
+    expect(ok, isFalse);
+    expect(p.submitting, isFalse);
+    expect(p.submitError, contains('internet'));
+    expect(p.status, KosStatus.data);
+    expect(p.items.length, 1);
+    expect(p.items.single.nama, 'Kos Lama');
+    expect(p.items.single.harga, 500000);
+    expect(p.items.single.kamarKosong, 2);
+  });
+
+  test('update mencegah pengiriman ganda saat proses masih berjalan', () async {
+    final completer = Completer<Map<String, dynamic>>();
+    var updateCalls = 0;
+    final p = OwnerKosProvider(KosRepository(
+      currentUserId: () => 'o1',
+      byOwnerFetcher: (_) async => [_row('1', 'o1', 'Kos Lama')],
+      updater: (id, payload) {
+        updateCalls++;
+        return completer.future;
+      },
+    ));
+    await p.load();
+
+    const kos = Kos(
+      id: '1',
+      ownerId: 'o1',
+      nama: 'Kos Baru',
+      area: 'Singaraja',
+      harga: 650000,
+      kamarKosong: 1,
+      kontak: '08123',
+    );
+
+    final first = p.update(kos);
+    expect(p.submitting, isTrue);
+    final second = await p.update(kos);
+    expect(second, isFalse);
+    expect(updateCalls, 1);
+
+    completer.complete(_row('1', 'o1', 'Kos Baru'));
+    expect(await first, isTrue);
+    expect(p.submitting, isFalse);
+    expect(p.items.single.nama, 'Kos Baru');
+  });
 }
 

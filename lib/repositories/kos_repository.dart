@@ -37,6 +37,10 @@ typedef CurrentUserIdGetter = String? Function();
 typedef KosInserter = Future<Map<String, dynamic>> Function(
     Map<String, dynamic> payload);
 
+/// Memperbarui satu baris kos berdasarkan [id] dan mengembalikan baris hasil DB.
+typedef KosUpdater = Future<Map<String, dynamic>> Function(
+    String id, Map<String, dynamic> payload);
+
 class KosRepository {
   final KosFetcher _fetcher;
   final FilteredKosFetcher _filteredFetcher;
@@ -44,6 +48,7 @@ class KosRepository {
   final KosByOwnerFetcher _byOwnerFetcher;
   final CurrentUserIdGetter _currentUserId;
   final KosInserter _inserter;
+  final KosUpdater _updater;
 
   KosRepository(
       {KosFetcher? fetcher,
@@ -51,13 +56,15 @@ class KosRepository {
       KosByIdFetcher? byIdFetcher,
       KosByOwnerFetcher? byOwnerFetcher,
       CurrentUserIdGetter? currentUserId,
-      KosInserter? inserter})
+      KosInserter? inserter,
+      KosUpdater? updater})
       : _fetcher = fetcher ?? _defaultFetcher,
         _filteredFetcher = filteredFetcher ?? _defaultFilteredFetcher,
         _byIdFetcher = byIdFetcher ?? _defaultByIdFetcher,
         _byOwnerFetcher = byOwnerFetcher ?? _defaultByOwnerFetcher,
         _currentUserId = currentUserId ?? _defaultCurrentUserId,
-        _inserter = inserter ?? _defaultInserter;
+        _inserter = inserter ?? _defaultInserter,
+        _updater = updater ?? _defaultUpdater;
 
   static String? _defaultCurrentUserId() =>
       Supabase.instance.client.auth.currentUser?.id;
@@ -115,10 +122,20 @@ class KosRepository {
     return Map<String, dynamic>.from(row);
   }
 
-  /// Menambah kos baru tanpa mengirim `owner_id` dari klien (diisi default DB).
-  Future<Kos> insert(Kos kos) async {
+  static Future<Map<String, dynamic>> _defaultUpdater(
+      String id, Map<String, dynamic> payload) async {
+    final row = await Supabase.instance.client
+        .from('kos')
+        .update(payload)
+        .eq('id', id)
+        .select()
+        .single();
+    return Map<String, dynamic>.from(row);
+  }
+
+  static Map<String, dynamic> _buildPayload(Kos kos) {
     final deskripsiTrimmed = kos.deskripsi?.trim();
-    final payload = Map<String, dynamic>.from(kos.toJson())
+    return Map<String, dynamic>.from(kos.toJson())
       ..remove('id')
       ..remove('owner_id')
       ..remove('created_at')
@@ -130,8 +147,28 @@ class KosRepository {
               ? null
               : deskripsiTrimmed
       ..['fasilitas'] = List<String>.from(kos.fasilitas);
+  }
+
+  /// Menambah kos baru tanpa mengirim `owner_id` dari klien (diisi default DB).
+  Future<Kos> insert(Kos kos) async {
+    final payload = _buildPayload(kos);
     try {
       final row = await _inserter(payload);
+      return Kos.fromJson(row);
+    } catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  /// Memperbarui data kos berdasarkan [kos.id] tanpa mengubah `id`, `owner_id`, atau `created_at`.
+  Future<Kos> update(Kos kos) async {
+    final id = kos.id.trim();
+    if (id.isEmpty) {
+      throw const AppException('ID kos tidak valid.');
+    }
+    final payload = _buildPayload(kos);
+    try {
+      final row = await _updater(id, payload);
       return Kos.fromJson(row);
     } catch (e) {
       throw _translate(e);
