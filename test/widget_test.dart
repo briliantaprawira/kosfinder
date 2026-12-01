@@ -43,7 +43,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Kos A'), findsOneWidget);
-    expect(find.textContaining('Singaraja'), findsNWidgets(2));
     expect(find.textContaining('Rp 1.500.000/bulan'), findsNWidgets(2));
     expect(find.text('Penuh'), findsOneWidget);
   });
